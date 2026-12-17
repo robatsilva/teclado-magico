@@ -67,7 +67,9 @@ export class Renderer {
         ctx.restore();
       } else if (p && age > 3) this.pressed.delete(i);
       ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,24,32,0.75)'; ctx.stroke();
-      const c = kb.point((u0 + u1) / 2, 0.82);
+      // Nome da nota na ponta da tecla; se a ponta sai da imagem, sobe até caber.
+      let c = kb.point((u0 + u1) / 2, 0.82);
+      for (let v = 0.74; v > 0.3 && (c.y > this.canvas.height - 24 || c.y < 24); v -= 0.08) c = kb.point((u0 + u1) / 2, v);
       ctx.fillStyle = 'rgba(0,0,0,0.65)';
       ctx.font = `600 ${Math.max(14, Math.min(40, unit * 0.38))}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

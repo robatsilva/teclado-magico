@@ -17,6 +17,7 @@ https://robatsilva.github.io/teclado-magico/ (GitHub Pages, ramo `main`; publica
 - `src/render.js` recorta a mão do vídeo e cola por cima das teclas.
 - Câmera à escolha: frontal (celular na frente, espelho) ou traseira (no corpo ou suporte, vê as próprias mãos).
 - Na traseira, `src/estabiliza.js` prende o teclado à mesa quando o celular balança; precisa de alguma textura ou objeto na mesa.
+- `src/hands.js` lê cada mão numa metade da imagem: de frente e de longe, a mão é pequena demais para o detector na imagem inteira (visto no primeiro teste real, 17/12).
 - Nada sai do aparelho: a CSP do `index.html` (`connect-src 'self'`) bloqueia até a estatística da biblioteca do Google.
 
 ## Origem
@@ -25,6 +26,6 @@ MediaPipe 1.0.1 do npm oficial. Mudanças: português, Dó-Ré-Mi, modo fácil d
 sem service worker, servidor local.
 
 ## Estado
-- Testes: `npm test` (60). Ensaio simulado no Chrome (foto de mãos, 40 batidas): frontal 40, traseira com balanço 38, todas na tecla esperada.
+- Testes: `npm test` (66). Ensaio simulado no Chrome (foto de mãos, 40 batidas): frontal 37 a 38, traseira com balanço 35, todas na tecla esperada.
 - Falta: teste em celular com mão de verdade (Ajustes > Teste de acerto, depois Salvar dados do teste).
 - Ainda não tem: teclas pretas, músicas para seguir.

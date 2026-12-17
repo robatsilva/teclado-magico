@@ -73,6 +73,8 @@ $('startBtn').addEventListener('click', async () => {
     usaCamera();
 
     await requestWakeLock();
+    // Tela cheia: as barras do navegador comem um terço da altura com o celular deitado.
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (_) {}
     $('start').hidden = true;
     $('stage').hidden = false;
     applySettingsUI();
