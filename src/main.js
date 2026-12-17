@@ -7,18 +7,20 @@ import { startMic } from './audio-in.js';
 import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js';
 import { Synth, PRESETS } from './synth.js';
 import { Debug } from './debug.js';
+import { MesaFixa, aplica, inverte } from './estabiliza.js';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'teclado-ar-v1';
 
 const settings = {
   instrument: 'piano', sensitivity: 6, gateMs: 60, visionOnly: false,
-  fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
+  facing: 'user', calFacing: null, fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
   ...load(),
 };
 
 const kb = new Keyboard();
 kb.load(settings.keyboard);
+kb.quad = null;                  // o celular com certeza mudou de lugar desde a última vez
 const video = $('video');
 const renderer = new Renderer($('view'), video);
 const debug = new Debug($('debug'));
@@ -41,6 +43,9 @@ let calib = null;                // latency calibration state
 let test = null;                 // accuracy test state
 let lowRes = false, slowSince = 0;
 let wakeLock = null;
+const mesa = new MesaFixa();     // só na traseira: prende o teclado à mesa
+let T = null;                    // referência → imagem de agora
+let avisoPerdido = false;
 
 // ---------- Start ----------
 $('startBtn').addEventListener('click', async () => {
@@ -56,7 +61,7 @@ $('startBtn').addEventListener('click', async () => {
     synth.preset = settings.instrument;
 
     status.textContent = 'Abrindo a câmera…';
-    camera = await startCamera(video);
+    camera = await startCamera(video, { facing: settings.facing });
 
     status.textContent = 'Abrindo o microfone…';
     mic = await startMic(ctx, { onOnset, onLevel });
@@ -65,12 +70,13 @@ $('startBtn').addEventListener('click', async () => {
 
     status.textContent = 'Carregando o leitor de mãos…';
     tracker = await createHandTracker();
+    usaCamera();
 
     await requestWakeLock();
     $('start').hidden = true;
     $('stage').hidden = false;
     applySettingsUI();
-    if (kb.quad) enter(settings.calibrated ? 'play' : 'calibrate'); else enter('place');
+    enter('place');
     onFrames(video, frame);
     setInterval(checkLight, 2000);
   } catch (err) {
@@ -83,6 +89,41 @@ $('startBtn').addEventListener('click', async () => {
     camera = mic = ctx = null;
   }
 });
+
+// ---------- Câmera: frontal (espelho) ou traseira (vê a própria mão) ----------
+const traseira = () => settings.facing === 'environment';
+function usaCamera() {
+  tracker.mirror = renderer.mirror = !traseira();
+  tracker.store.tracks.clear(); tracker.store.hands = [];
+  mesa.limpa(); T = null; pending.length = 0;
+  kb.quad = null; saveKeyboard();
+  lowRes = false; slowSince = 0;
+  if (settings.calFacing !== settings.facing) { settings.calibrated = false; settings.L = 0; save(); }   // cada câmera tem seu atraso
+}
+async function trocaCamera(facing) {
+  if (facing === settings.facing) return;
+  const antes = settings.facing;
+  camera.stop();                 // o celular só abre uma câmera por vez
+  try { camera = await startCamera(video, { facing }); settings.facing = facing; }
+  catch (err) {
+    console.error(err);
+    toast('Não consegui abrir essa câmera. Voltei para a outra.');
+    camera = await startCamera(video, { facing: antes });
+  }
+  save(); usaCamera(); mostraEscolha(); enter('place');
+}
+function mostraEscolha() {
+  for (const r of document.querySelectorAll('input[name=facing]')) r.checked = r.value === settings.facing;
+  $('passosFrontal').hidden = traseira(); $('passosTraseira').hidden = !traseira();
+  $('facingSel').value = settings.facing;
+}
+for (const r of document.querySelectorAll('input[name=facing]')) r.addEventListener('change', () => { settings.facing = r.value; save(); mostraEscolha(); });
+$('facingSel').addEventListener('change', (e) => {
+  $('settings').close();
+  trocaCamera(e.target.value).catch((err) => toast(startError(err), 8000));
+});
+$('moverBtn').addEventListener('click', () => enter('place'));
+mostraEscolha();
 
 // ---------- Per-frame loop ----------
 function frame(t, now) {
@@ -99,7 +140,14 @@ function step(t) {
   if (fit === 'rescaled') debug.record('fit', { result: fit, w: video.videoWidth, h: video.videoHeight });
   if (fit === 'invalid') {
     debug.record('fit', { result: fit, w: video.videoWidth, h: video.videoHeight }); saveKeyboard(); toast('A câmera mudou de posição. Coloque o teclado de novo.', 4000); enter('place'); }
-  hands = tracker.process(video, t, kb.quad ? (x, y) => kb.keyAt(x, y) : null);
+  T = kb.quad ? mesa.atual(video, t) : null;
+  const volta = T && inverte(T);
+  hands = tracker.process(video, t, kb.quad ? (x, y) => kb.keyAt(x, y) : null, volta && ((p) => aplica(volta, p)));
+  const perdido = mesa.perdidoDesde > 0 && t - mesa.perdidoDesde > 1500;
+  if (perdido !== avisoPerdido) {
+    avisoPerdido = perdido;
+    if (mode === 'play') prompt(perdido ? 'Perdi a mesa de vista. Volte o celular para onde estava ou toque em ↺.' : '');
+  }
   debug.frame(t);
   watchFrameRate(t);
 
@@ -117,13 +165,13 @@ function step(t) {
   if (t - lastStats > 2000) {
     lastStats = t;
     debug.record('stats', { fps: debug.fps, inferMs: Math.round(tracker.inferMs), camLag: Math.round(camLag), hands: hands.length,
-      w: video.videoWidth, h: video.videoHeight, mode, delegate: tracker.delegate, ctx: ctx && ctx.state });
+      w: video.videoWidth, h: video.videoHeight, mode, facing: settings.facing, mesa: mesa.ativo ? `${mesa.e.inliers}/${mesa.e.pontos.length}` : null, delegate: tracker.delegate, ctx: ctx && ctx.state });
   }
   renderer.showHandles = mode === 'adjust';
-  renderer.draw({ hands, keyboard: kb, placing: place && place.quad ? place : null });
+  renderer.draw({ T, hands, keyboard: kb, placing: place && place.quad ? place : null });
   debug.render({
     infer: tracker.inferMs.toFixed(1) + 'ms', camLag: Math.round(camLag) + 'ms', rtt: settings.rtt == null ? '—' : Math.round(settings.rtt), hands: hands.length, L: Math.round(settings.L),
-    res: `${video.videoWidth}x${video.videoHeight}`, mode, k: settings.sensitivity,
+    res: `${video.videoWidth}x${video.videoHeight}`, mesa: mesa.ativo ? `${mesa.e.inliers}/${mesa.e.pontos.length}` : '—', mode, k: settings.sensitivity,
   });
 }
 
@@ -142,8 +190,10 @@ function enter(m) {
   $('skipBtn').hidden = m !== 'calibrate';
   $('doneAdjustBtn').hidden = m !== 'adjust';
   place = null; calib = null;
+  $('moverBtn').hidden = m === 'place';
   tracker.store.historyMs = m === 'calibrate' ? 30000 : 600;   // calibration needs the whole session
   if (m === 'place') {
+    kb.quad = null; mesa.limpa(); T = null; avisoPerdido = false;
     place = { hold: 0, quad: null, prev: null, progress: 0 };
     prompt('Ponha as duas mãos abertas na mesa, onde você quer o teclado, e fique paradinha.');
   } else if (m === 'calibrate') {
@@ -185,8 +235,10 @@ function stepPlace(t) {
   if (place.progress >= 1) {
     kb.setQuad(place.quad, W, H);
     saveKeyboard();
-    debug.record('place', { quad: kb.quad });
-    toast('Teclado pronto!', 2000);
+    const pontos = traseira() ? mesa.fixa(video, hands) : null;
+    debug.record('place', { quad: kb.quad, facing: settings.facing, pontos });
+    if (traseira() && !mesa.ativo) toast('Teclado pronto! Mesa muito lisa: não mexa o celular, ou deixe um objeto ao lado das mãos e toque em ↺.', 7000);
+    else toast('Teclado pronto!', 2000);
     enter(settings.calibrated ? 'play' : 'calibrate');
   }
 }
@@ -194,21 +246,22 @@ const blendQuad = (a, b, w) => Object.fromEntries(Object.keys(a).map((k) => [k, 
 
 // ---------- Corner dragging (fine-tune) ----------
 const view = $('view');
+const naReferencia = (p) => (T ? aplica(inverte(T), p) : p);
 view.addEventListener('pointerdown', (e) => {
   if (mode !== 'adjust' || !kb.quad) return;
-  const p = renderer.toCanvas(e.clientX, e.clientY);
+  const p = naReferencia(renderer.toCanvas(e.clientX, e.clientY));
   let best = null, bd = 48 / p.s;
   for (const [k, q] of kb.corners()) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = k; } }
   if (best) { renderer.dragging = best; view.setPointerCapture(e.pointerId); }
 });
 view.addEventListener('pointermove', (e) => {
   if (!renderer.dragging) return;
-  const p = renderer.toCanvas(e.clientX, e.clientY);
+  const p = naReferencia(renderer.toCanvas(e.clientX, e.clientY));
   kb.quad[renderer.dragging] = { x: p.x, y: p.y };
 });
 view.addEventListener('pointerup', () => { if (renderer.dragging) { renderer.dragging = null; saveKeyboard(); } });
 $('doneAdjustBtn').addEventListener('click', () => enter('play'));
-$('skipBtn').addEventListener('click', () => { settings.calibrated = true; save(); enter('play'); });
+$('skipBtn').addEventListener('click', () => { settings.calibrated = true; settings.calFacing = settings.facing; save(); enter('play'); });
 
 // ---------- Audio onsets → fusion ----------
 function onOnset(o) {
@@ -266,7 +319,7 @@ function calibOnset(o) {
       if (!calib) return;
       const r = fitLatency(tracker.tracks, calib.onsets);
       if (r) {
-        settings.L = r.L; settings.calibrated = true; save();
+        settings.L = r.L; settings.calibrated = true; settings.calFacing = settings.facing; save();
         debug.record('calibrate', r);
         toast('Pronto, pode tocar!', 3000);
         enter('play');
@@ -411,7 +464,7 @@ function unsupported() {
 function startError(err) {
   const n = err && err.name;
   if (n === 'NotAllowedError' || n === 'SecurityError') return 'Câmera ou microfone bloqueados. Libere os dois nas permissões do site e toque em Começar de novo.';
-  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não achei câmera frontal ou microfone neste aparelho.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não achei câmera ou microfone neste aparelho.';
   if (n === 'NotReadableError' || n === 'AbortError') return 'A câmera ou o microfone está em uso em outro app. Feche e tente de novo.';
   return `Não consegui começar: ${(err && err.message) || err}`;
 }

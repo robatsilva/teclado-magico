@@ -16,9 +16,20 @@
     <section id="start" class="screen">
       <h1>Teclado Mágico</h1>
       <p class="lede">Toque piano em qualquer mesa. O celular vê seus dedos e ouve as batidas.</p>
-      <ol class="steps">
+      <fieldset class="escolha">
+        <legend>Onde vai ficar o celular?</legend>
+        <label><input type="radio" name="facing" value="user" checked><span><b>Na minha frente</b>Câmera frontal, como espelho</span></label>
+        <label><input type="radio" name="facing" value="environment"><span><b>Comigo, apontado para a mesa</b>Câmera traseira, vejo minhas mãos</span></label>
+      </fieldset>
+      <ol class="steps" id="passosFrontal">
         <li>Apoie o celular deitado de lado, com a tela virada para você, a uns 40 cm.</li>
         <li>Incline um pouco para baixo, até suas duas mãos aparecerem na tela.</li>
+        <li>Use fone com fio, se tiver.</li>
+      </ol>
+      <ol class="steps" id="passosTraseira" hidden>
+        <li>Prenda o celular no peito ou num suporte, deitado de lado, com a tela virada para você.</li>
+        <li>Aponte a câmera inclinada para a mesa, não reta de cima, até ver as duas mãos inteiras.</li>
+        <li>Deixe um objeto na mesa, perto das mãos: ele ajuda o teclado a ficar preso no lugar.</li>
         <li>Use fone com fio, se tiver.</li>
       </ol>
       <button id="startBtn" class="primary">Começar</button>
@@ -34,6 +45,7 @@
       <div class="hud top">
         <div id="meter" class="meter" title="Nível da batida"><span id="meterBar"></span><i id="meterThr"></i></div>
         <span id="testStats" class="pill" hidden></span>
+        <button id="moverBtn" class="icon" aria-label="Colocar o teclado de novo" hidden>↺</button>
         <button id="settingsBtn" class="icon" aria-label="Ajustes">⚙︎</button>
       </div>
       <div class="hud bottom">
@@ -45,6 +57,7 @@
       <dialog id="settings">
         <form method="dialog">
           <h2>Ajustes</h2>
+          <label>Câmera <select id="facingSel"><option value="user">Frontal (na minha frente)</option><option value="environment">Traseira (apontada para a mesa)</option></select></label>
           <label>Som <select id="instrument"></select></label>
           <label>Teclas <select id="scale"></select></label>
           <div class="row">Mais grave / mais agudo

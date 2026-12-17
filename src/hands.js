@@ -28,13 +28,15 @@ class HandTracker {
     this.lastTs = 0;
     this.inferMs = 0;
     this.skip = 0;
+    this.mirror = true;          // frontal: espelho; traseira: imagem direta
   }
 
   get tracks() { return this.store.tracks; }
   get hands() { return this.store.hands; }
 
   // Runs inference on the current video frame. keyAt(x,y) → key index or null.
-  process(video, t, keyAt) {
+  // toRef: leva o ponto para a posição de referência da mesa (celular que se mexe).
+  process(video, t, keyAt, toRef = null) {
     // Save heat when nobody's there: only check every 3rd frame.
     if (this.hands.length === 0 && (this.skip++ % 3) !== 0) {
       this.store.lastT = Math.max(this.store.lastT, t);   // nothing to wait for on skipped frames
@@ -46,7 +48,10 @@ class HandTracker {
     this.lastTs = ts;
     this.inferMs = performance.now() - t0;
     const W = video.videoWidth, H = video.videoHeight;
-    const raw = (res.landmarks || []).map((lm) => ({ pts: lm.map((p) => ({ x: (1 - p.x) * W, y: p.y * H, z: p.z })) }));
+    const raw = (res.landmarks || []).map((lm) => ({ pts: lm.map((p) => {
+      const q = { x: (this.mirror ? 1 - p.x : p.x) * W, y: p.y * H, z: p.z };
+      return toRef ? toRef(q) : q;
+    }) }));
     return this.store.ingest(raw, t, keyAt, W);
   }
 

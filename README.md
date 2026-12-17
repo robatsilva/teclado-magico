@@ -15,6 +15,8 @@ https://robatsilva.github.io/teclado-magico/ (GitHub Pages, ramo `main`; publica
 - Câmera diz **qual** tecla (MediaPipe, 21 pontos por mão); microfone diz **quando**.
 - As duas mãos abertas marcam o lugar e o tamanho do teclado; 10 batidas acertam o atraso do aparelho.
 - `src/render.js` recorta a mão do vídeo e cola por cima das teclas.
+- Câmera à escolha: frontal (celular na frente, espelho) ou traseira (no corpo ou suporte, vê as próprias mãos).
+- Na traseira, `src/estabiliza.js` prende o teclado à mesa quando o celular balança; precisa de alguma textura ou objeto na mesa.
 - Nada sai do aparelho: a CSP do `index.html` (`connect-src 'self'`) bloqueia até a estatística da biblioteca do Google.
 
 ## Origem
@@ -23,6 +25,6 @@ MediaPipe 1.0.1 do npm oficial. Mudanças: português, Dó-Ré-Mi, modo fácil d
 sem service worker, servidor local.
 
 ## Estado
-- Testes: `npm test` (54). Ensaio no Chrome com foto de mãos e batidas simuladas: 39 de 40 tocaram, todas na tecla esperada.
+- Testes: `npm test` (60). Ensaio simulado no Chrome (foto de mãos, 40 batidas): frontal 40, traseira com balanço 38, todas na tecla esperada.
 - Falta: teste em celular com mão de verdade (Ajustes > Teste de acerto, depois Salvar dados do teste).
 - Ainda não tem: teclas pretas, músicas para seguir.

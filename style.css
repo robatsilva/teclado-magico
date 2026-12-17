@@ -58,3 +58,14 @@ dialog .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .small { font-size: 0.9rem; color: var(--muted); margin: 0; }
 
 .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #3a2a10; color: #ffe2a8; border: 1px solid #6b4d18; padding: 0.6em 1em; border-radius: 10px; max-width: calc(100% - 32px); z-index: 10; }
+
+.steps[hidden] { display: none; }
+.escolha { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.escolha legend { width: 100%; margin-bottom: 8px; font-weight: 600; }
+.escolha label { flex: 1 1 220px; max-width: 290px; cursor: pointer; }
+.escolha input { position: absolute; opacity: 0; }
+.escolha span { display: block; height: 100%; padding: 0.7em 0.9em; border: 2px solid #343a46; border-radius: 12px; color: var(--muted); font-size: 0.9rem; }
+.escolha b { display: block; color: var(--fg); font-size: 1rem; }
+.escolha input:checked + span { border-color: var(--accent); background: rgba(127, 227, 255, 0.1); }
+.escolha input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-height: 560px) { #start { justify-content: flex-start; } #start h1 { font-size: 1.4rem; } }

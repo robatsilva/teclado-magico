@@ -1,8 +1,8 @@
-// Front camera with requestVideoFrameCallback; frame times on the performance.now() clock.
+// Front or rear camera with requestVideoFrameCallback; frame times on the performance.now() clock.
 
-export async function startCamera(video, { width = 1280, height = 720 } = {}) {
+export async function startCamera(video, { facing = 'user', width = 1280, height = 720 } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'user', width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 60 } },
+    video: { facingMode: { ideal: facing }, width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 60 } },
     audio: false,
   });
   video.srcObject = stream;
@@ -20,7 +20,7 @@ export async function startCamera(video, { width = 1280, height = 720 } = {}) {
       try {
         await track.applyConstraints({
           width: { ideal: Math.round(s.width / 2) }, height: { ideal: Math.round(s.height / 2) },
-          aspectRatio: { exact: s.width / s.height }, facingMode: 'user',
+          aspectRatio: { exact: s.width / s.height }, facingMode: { ideal: facing },
         });
       } catch (_) {}
     },
