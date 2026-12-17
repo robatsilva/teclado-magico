@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <!-- connect-src 'self': nada sai do aparelho (bloqueia inclusive a estatística da biblioteca do Google). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'">
+  <meta name="robots" content="noindex">
+  <title>Teclado Mágico</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="start" class="screen">
+      <h1>Teclado Mágico</h1>
+      <p class="lede">Toque piano em qualquer mesa. O celular vê seus dedos e ouve as batidas.</p>
+      <ol class="steps">
+        <li>Apoie o celular deitado de lado, com a tela virada para você, a uns 40 cm.</li>
+        <li>Incline um pouco para baixo, até suas duas mãos aparecerem na tela.</li>
+        <li>Use fone com fio, se tiver.</li>
+      </ol>
+      <button id="startBtn" class="primary">Começar</button>
+      <p id="startStatus" class="status" role="status"></p>
+      <p class="small">A imagem e o som ficam só neste aparelho.</p>
+    </section>
+
+    <section id="stage" class="screen" hidden>
+      <video id="video" playsinline muted hidden></video>
+      <canvas id="view"></canvas>
+      <div id="fill" class="fill" hidden></div>
+      <div id="prompt" class="prompt" role="status"></div>
+      <div class="hud top">
+        <div id="meter" class="meter" title="Nível da batida"><span id="meterBar"></span><i id="meterThr"></i></div>
+        <span id="testStats" class="pill" hidden></span>
+        <button id="settingsBtn" class="icon" aria-label="Ajustes">⚙︎</button>
+      </div>
+      <div class="hud bottom">
+        <button id="skipBtn" hidden>Pular</button>
+        <button id="doneAdjustBtn" hidden>Pronto</button>
+      </div>
+      <pre id="debug" class="debug" hidden></pre>
+
+      <dialog id="settings">
+        <form method="dialog">
+          <h2>Ajustes</h2>
+          <label>Som <select id="instrument"></select></label>
+          <label>Teclas <select id="scale"></select></label>
+          <div class="row">Mais grave / mais agudo
+            <button type="button" id="octDown">−</button><output id="octave">4</output><button type="button" id="octUp">+</button>
+          </div>
+          <label>Força mínima da batida <input id="sens" type="range" min="2.5" max="20" step="0.5"><output id="sensOut"></output></label>
+          <label>Ignorar o próprio som (ms) <input id="gate" type="range" min="0" max="200" step="5"><output id="gateOut"></output></label>
+          <label class="check"><input id="visionOnly" type="checkbox"> Só câmera (mesa macia ou lugar barulhento)</label>
+          <label class="check"><input id="fillLight" type="checkbox"> Luz na borda da tela</label>
+          <label class="check"><input id="testOn" type="checkbox"> Teste de acerto (toque a tecla amarela)</label>
+          <label class="check"><input id="debugOn" type="checkbox"> Mostrar números técnicos</label>
+          <p class="small">Atraso medido: <output id="latOut">—</output> ms</p>
+          <div class="buttons">
+            <button type="button" id="replaceBtn">Mudar o teclado de lugar</button>
+            <button type="button" id="adjustBtn">Ajustar cantos</button>
+            <button type="button" id="calibBtn">Acertar o tempo</button>
+            <button type="button" id="exportBtn">Salvar dados do teste</button>
+          </div>
+          <button class="primary" value="close">Fechar</button>
+        </form>
+      </dialog>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

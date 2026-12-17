@@ -1,0 +1,6 @@
+{
+  "name": "teclado-ar",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node servidor.mjs", "test": "node --test test/*.test.js" }
+}
