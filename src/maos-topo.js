@@ -1,7 +1,8 @@
-// Leitor de mãos do Google (MediaPipe) em cima da imagem «vista de cima» do teclado. Não depende
-// da cor da mesa nem da pele; precisa enxergar a mão inteira. Devolve as pontas dos dedos, cada uma
-// com nome (mão + dedo), em pontos da grade de leitura.
+// Leitor de mãos do Google (MediaPipe) em cima da imagem INTEIRA da câmera (a mão aparece toda e
+// com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
+// a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
+import { desenhaEsqueleto } from './plano.js?v=202612181129';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -13,25 +14,38 @@ export async function criaMaosTopo() {
   });
   let leitor, delegate = 'GPU';
   try { leitor = await cria('GPU'); } catch (_) { delegate = 'CPU'; leitor = await cria('CPU'); }
-  const pequeno = document.createElement('canvas'), grande = document.createElement('canvas');
-  let ult = 0;
+  const tela = document.createElement('canvas'), masc = document.createElement('canvas');
+  let ult = 0, alfa = null;
   return {
     delegate,
-    // px: RGBA w×h (linha 0 = fundo do teclado). Devolve { maos, pontas: [{ id, x, y }] }.
-    detecta(px, w, h, t) {
-      if (pequeno.width !== w || pequeno.height !== h) { pequeno.width = w; pequeno.height = h; grande.width = w * 2; grande.height = h * 3; }
-      const im = new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, w * h * 4), w, h);
-      pequeno.getContext('2d').putImageData(im, 0, 0);
-      const c = grande.getContext('2d'); c.imageSmoothingQuality = 'high'; // Sobra lisa embaixo (lado de quem toca): mão cortada na beirada da imagem o leitor não acha.
-      c.fillStyle = '#808080'; c.fillRect(0, h * 2, w * 2, h); c.drawImage(pequeno, 0, 0, w * 2, h * 2);
+    // fonte: vídeo/canvas, ou { px (RGBA, linha 0 em cima), w, h }. paraGrade: (x, y da imagem, 0…1) →
+    // ponto da grade ou null. Devolve { maos, pontas: [{ id, x, y, bx, by }], esq: pontos de cada mão }.
+    detecta(fonte, t, paraGrade) {
+      let img = fonte;
+      if (fonte.px) {
+        if (tela.width !== fonte.w || tela.height !== fonte.h) { tela.width = fonte.w; tela.height = fonte.h; }
+        tela.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fonte.px.buffer, fonte.px.byteOffset, fonte.w * fonte.h * 4), fonte.w, fonte.h), 0, 0);
+        img = tela;
+      }
       const tt = Math.max(ult + 1, Math.round(t)); ult = tt;       // o leitor exige tempo sempre crescente
-      const d = leitor.detectForVideo(grande, tt), pontas = [];
+      const d = leitor.detectForVideo(img, tt), pontas = [], esq = [];
       d.landmarks.forEach((l, i) => {
+        const g = l.map((q) => paraGrade(q.x, q.y)); esq.push(g);
+        if (BASE.some((j) => !g[j])) return;
         const lado = (d.handedness[i] && d.handedness[i][0] && d.handedness[i][0].categoryName) || 'm' + i;
-        let bx = 0, by = 0; for (const j of BASE) { bx += l[j].x * w / BASE.length; by += l[j].y * h * 1.5 / BASE.length; }   // meio da mão (nós dos dedos)
-        for (const j of DEDOS) pontas.push({ id: lado + j, x: l[j].x * w, y: l[j].y * h * 1.5, bx, by });
+        let bx = 0, by = 0; for (const j of BASE) { bx += g[j].x / BASE.length; by += g[j].y / BASE.length; }   // meio da mão (nós dos dedos)
+        for (const j of DEDOS) if (g[j]) pontas.push({ id: lado + j, x: g[j].x, y: g[j].y, bx, by });
       });
-      return { maos: d.landmarks.length, pontas };
+      return { maos: d.landmarks.length, pontas, esq };
+    },
+    // Recorte da mão (0…255 por ponto da grade), desenhado pelo esqueleto.
+    mascara(esq, w, h) {
+      if (masc.width !== w || masc.height !== h) { masc.width = w; masc.height = h; alfa = new Uint8Array(w * h); }
+      const c = masc.getContext('2d', { willReadFrequently: true });
+      desenhaEsqueleto(c, esq, w, h);
+      const px = c.getImageData(0, 0, w, h).data;
+      for (let i = 0, j = 3; i < alfa.length; i++, j += 4) alfa[i] = px[j];
+      return alfa;
     },
   };
 }

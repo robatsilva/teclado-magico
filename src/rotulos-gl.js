@@ -1,5 +1,5 @@
 // Nome das notas escrito nas teclas brancas (Dó, Ré… e Dó2, Ré2… na oitava seguinte).
-import { LARG, COMP, NOMES } from './ar-geo.js?v=202612181114';
+import { LARG, COMP, NOMES } from './ar-geo.js?v=202612181129';
 
 export function nomeDaTecla(ts, i) {
   const brancas = ts.filter((k) => !k.preta), base = brancas[0].midi, k = ts[i];
