@@ -1,5 +1,5 @@
 // Câmera parada (webcam): o teclado é preso à imagem por 4 cantos. Contas puras.
-import { LARG, COMP } from './ar-geo.js?v=202612181033';
+import { LARG, COMP } from './ar-geo.js?v=202612181038';
 
 // Homografia 3×3 (por linhas) que leva 4 pontos de origem aos 4 de destino.
 export function homografia(o, d) {

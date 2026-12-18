@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex">
   <title>Teclado Mágico · câmera parada</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=202612181033">
-  <link rel="stylesheet" href="./mesa.css?v=202612181033">
+  <link rel="stylesheet" href="./style.css?v=202612181038">
+  <link rel="stylesheet" href="./mesa.css?v=202612181038">
 </head>
 <body>
   <main id="app">
@@ -44,11 +44,12 @@
         <button id="cantos">Esconder cantos</button>
         <button id="padrao" aria-label="Teclado no lugar padrão">↺</button>
         <label class="chave"><input type="checkbox" id="soImagem"> Sem som da batida</label>
+        <label class="chave">Ouvir batida fraca <input type="range" id="sens" min="2" max="8" step="0.5"></label>
         <button id="gravar">⏺ Gravar teste</button>
         <button id="ver" aria-label="Mostrar o que a câmera lê">◫</button>
       </div>
     </section>
   </main>
-  <script type="module" src="./src/mesa.js?v=202612181033"></script>
+  <script type="module" src="./src/mesa.js?v=202612181038"></script>
 </body>
 </html>

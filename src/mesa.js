@@ -1,21 +1,21 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181033';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181033';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181033';
-import { LeitorGL } from './leitor-gl.js?v=202612181033';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181033';
-import { Gravador } from './ar-grava.js?v=202612181033';
-import { nomeDaTecla } from './rotulos-gl.js?v=202612181033';
-import { achaPontas, Pontas } from './pontas.js?v=202612181033';
-import { Synth } from './synth.js?v=202612181033';
-import { startMic } from './audio-in.js?v=202612181033';
-import { VERSAO } from './debug.js?v=202612181033';
+import { teclas } from './ar-geo.js?v=202612181038';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181038';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181038';
+import { LeitorGL } from './leitor-gl.js?v=202612181038';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181038';
+import { Gravador } from './ar-grava.js?v=202612181038';
+import { nomeDaTecla } from './rotulos-gl.js?v=202612181038';
+import { achaPontas, Pontas } from './pontas.js?v=202612181038';
+import { Synth } from './synth.js?v=202612181038';
+import { startMic } from './audio-in.js?v=202612181038';
+import { VERSAO } from './debug.js?v=202612181038';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
 const salvo = (() => { try { return JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch (_) { return {}; } })();
-const cfg = { quant: 15, gira: false, cantos: null, soImagem: false, camera: '', ...salvo };
+const cfg = { quant: 15, gira: false, cantos: null, soImagem: false, camera: '', sens: 3.5, ...salvo };
 const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); } catch (_) {} };
 
 let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
@@ -203,7 +203,7 @@ async function comeca() {
     refaz();
     $('start').hidden = true; $('cena').hidden = false;
     listaCameras().catch(() => {});
-    if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; }).catch(() => {});
+    if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; mic.setSensitivity(cfg.sens); }).catch(() => {});
     requestAnimationFrame(passo);
   } catch (e) { $('startBtn').disabled = false; st.textContent = 'Não consegui abrir a câmera: ' + e.message; }
 }
@@ -214,11 +214,14 @@ $('mais').addEventListener('click', () => muda(1));
 $('girar').addEventListener('click', () => { cfg.gira = !cfg.gira; cfg.cantos = null; refaz(); });
 $('padrao').addEventListener('click', () => { cfg.cantos = null; refaz(); });
 $('cantos').addEventListener('click', () => { const s = $('palco').classList.toggle('sem'); $('cantos').textContent = s ? 'Mostrar cantos' : 'Esconder cantos'; });
+// Controle: para a direita ouve batida mais fraca (limiar menor).
+$('sens').value = 10 - cfg.sens;
+$('sens').addEventListener('input', (e) => { cfg.sens = 10 - e.target.value; if (mic) mic.setSensitivity(cfg.sens); guarda(); });
 $('soImagem').checked = cfg.soImagem;
 $('soImagem').addEventListener('change', (e) => { cfg.soImagem = e.target.checked; guarda(); });
 $('ver').addEventListener('click', () => { verLeitura = !verLeitura; });
 $('gravar').addEventListener('click', () => {
-  if (grav.ativo) grav.para(); else { grav.comeca({ versao: VERSAO, quant: cfg.quant, modo: 'mesa', ua: navigator.userAgent }); $('gravar').textContent = '⏹ Parar e salvar'; }
+  if (grav.ativo) grav.para(); else { grav.comeca({ versao: VERSAO, quant: cfg.quant, modo: 'mesa', sens: cfg.sens, ua: navigator.userAgent }); $('gravar').textContent = '⏹ Parar e salvar'; }
 });
 $('camera').addEventListener('change', async (e) => { cfg.camera = e.target.value; guarda(); try { await abreCamera(); } catch (_) {} });
 $('tela').addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });

@@ -1,14 +1,14 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181033';
-import { Synth } from './synth.js?v=202612181033';
-import { startMic } from './audio-in.js?v=202612181033';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181033';
-import { Gravador } from './ar-grava.js?v=202612181033';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181033';
-import { achaPontas, Pontas } from './pontas.js?v=202612181033';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181033';
-import { VERSAO } from './debug.js?v=202612181033';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181038';
+import { Synth } from './synth.js?v=202612181038';
+import { startMic } from './audio-in.js?v=202612181038';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181038';
+import { Gravador } from './ar-grava.js?v=202612181038';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181038';
+import { achaPontas, Pontas } from './pontas.js?v=202612181038';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181038';
+import { VERSAO } from './debug.js?v=202612181038';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -289,7 +289,7 @@ async function comeca() {
   await gl.makeXRCompatible();
   sessao.updateRenderState({ baseLayer: new XRWebGLLayer(sessao, gl) });
   try { liga = new XRWebGLBinding(sessao, gl); preparaLeitura(); } catch (e) { liga = null; semCamera = 'leitura não abriu: ' + e.message; }
-  if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; }).catch(() => {});
+  if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; mic.setSensitivity(3.5); }).catch(() => {});
   ref = await sessao.requestReferenceSpace('local');
   const viewer = await sessao.requestReferenceSpace('viewer');
   fonte = await sessao.requestHitTestSource({ space: viewer });
