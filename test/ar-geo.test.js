@@ -36,3 +36,15 @@ test('malha tem triângulos inteiros e cor para cada ponto', () => {
   assert.equal(g.cor.length, g.n * 4);
   assert.equal(g.n, 6 * (1 + 15 + 10 * 4));
 });
+
+import { assentaPelaTela } from '../src/ar-geo.js';
+test('assentaPelaTela: o comprido do teclado acompanha o lado comprido da tela; lado de tocar para a câmera', () => {
+  // câmera 40 cm acima e 30 cm atrás (z+) do ponto, com o lado comprido da tela apontando para x+
+  const cam = new Float32Array([0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.4, 0.3, 1]);
+  const m = assentaPelaTela([0, 0, 0], cam);
+  assert.ok(Math.abs(Math.abs(m[0]) - 1) < 1e-6 && Math.abs(m[5] - 1) < 1e-6);      // comprido ao longo de x, deitado
+  assert.ok(m[10] > 0.99);                                                          // lado de tocar virado para a câmera (z+)
+  // câmera bem em cima: mantém o lado de antes, mesmo que a tela gire 180°
+  const cima = new Float32Array([0, 0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0.4, 0, 1]);
+  assert.ok(assentaPelaTela([0, 0, 0], cima, m)[10] > 0.99);
+});

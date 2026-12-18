@@ -36,6 +36,25 @@ export function assenta(p, n, cam) {
   return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]);
 }
 
+// Teclado deitado no ponto p, ALINHADO COM A TELA: o comprido do teclado acompanha o lado comprido
+// da tela (o celular fica deitado para caber o teclado), então na tela ele nunca aparece torto.
+// cam: matriz da câmera (4×4, por colunas). ant: matriz anterior do teclado (para não virar de
+// ponta-cabeça quando a câmera está bem em cima e não dá para saber de que lado está quem toca).
+export function assentaPelaTela(p, cam, ant = null) {
+  const y = [0, 1, 0], pos = [cam[12], cam[13], cam[14]];
+  let x = [cam[4], 0, cam[6]];                                   // lado comprido da tela, deitado na mesa
+  if (Math.hypot(x[0], x[2]) < 0.25) return assenta(p, y, pos);  // celular em pé: vale virado para a câmera
+  x = norm(x);
+  let z = cross(x, y);                                           // lado de quem toca
+  const lado = [pos[0] - p[0], 0, pos[2] - p[2]], longe = Math.hypot(lado[0], lado[2]);
+  let vira;
+  if (longe > 0.12) vira = dot(z, lado) < 0;                     // dá para ver de que lado está a câmera
+  else if (ant) vira = dot(z, [ant[8], ant[9], ant[10]]) < 0;    // câmera em cima: mantém como estava
+  else vira = dot(z, [cam[0], 0, cam[2]]) > 0;                   // sem pista: lado de tocar à esquerda da tela
+  if (vira) { x = [-x[0], 0, -x[2]]; z = [-z[0], 0, -z[2]]; }
+  return new Float32Array([x[0], x[1], x[2], 0, 0, 1, 0, 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]);
+}
+
 export function mult(a, b) {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {

@@ -1,16 +1,16 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181304';
-import { Synth } from './synth.js?v=202612181304';
-import { startMic } from './audio-in.js?v=202612181304';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181304';
-import { Gravador } from './ar-grava.js?v=202612181304';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181304';
-import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181304';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181304';
-import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181304';
-import { VERSAO } from './debug.js?v=202612181304';
-import * as M from './metricas.js?v=202612181304';
+import { teclas, assenta, assentaPelaTela, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181307';
+import { Synth } from './synth.js?v=202612181307';
+import { startMic } from './audio-in.js?v=202612181307';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181307';
+import { Gravador } from './ar-grava.js?v=202612181307';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181307';
+import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181307';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181307';
+import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181307';
+import { VERSAO } from './debug.js?v=202612181307';
+import * as M from './metricas.js?v=202612181307';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -20,7 +20,7 @@ let gl, prog, loc, bufP, bufC;
 let sessao = null, ref = null, fonte = null, ancora = null;
 let modelo = null;          // onde o teclado está fixado (sem âncora)
 let rel = null;             // teclado em relação à âncora
-let previa = null, ultimoToque = null, querFixar = false;
+let previa = null, ultimoToque = null, querFixar = false, fantasma = false;
 let ctx = null, synth = null;
 const apertadas = new Map();   // índice → até quando fica acesa
 
@@ -86,7 +86,7 @@ $('fixar').addEventListener('click', () => {
 });
 $('gravar').addEventListener('click', () => { if (grav.ativo) grav.para(); else grav.comeca({ versao: VERSAO, quant, virada, ua: navigator.userAgent }); $('gravar').textContent = grav.ativo ? '⏹' : '⏺'; });
 $('recomecar').addEventListener('click', () => {
-  limpaLeitura(); modelo = null; rel = null; previa = null; ultimoToque = null; querFixar = false; toques = 0;
+  limpaLeitura(); modelo = null; rel = null; previa = null; fantasma = false; ultimoToque = null; querFixar = false; toques = 0;
   if (ancora) { try { ancora.delete(); } catch (_) {} ancora = null; }
   $('fixar').textContent = 'Fixar aqui';
 });
@@ -248,7 +248,7 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181304').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
+  import('./maos-topo.js?v=202612181307').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, paraGrade, t, tocar) {
@@ -412,12 +412,21 @@ function quadro(t, frame) {
 
   if (!fixado()) {
     const hits = frame.getHitTestResults(fonte), hp = hits.length ? hits[0].getPose(ref) : null;
+    const cm = pose.transform.matrix;
     if (hp) {
-      const m = hp.transform.matrix, c = pose.transform.position;
-      previa = assenta([m[12], m[13], m[14]], [0, 1, 0], [c.x, c.y, c.z]);   // sempre deitado, nivelado: mesa é plana
+      // Mesa achada: teclado no meio da tela, deitado, alinhado com a tela e no tamanho real
+      // (chegar perto aumenta, afastar diminui). Posição amaciada para não tremer.
+      const m = hp.transform.matrix; let p = [m[12], m[13], m[14]];
+      if (previa && !fantasma) { const a = [previa[12], previa[13], previa[14]]; if (Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) < 0.15) p = [a[0] + (p[0] - a[0]) * 0.35, a[1] + (p[1] - a[1]) * 0.35, a[2] + (p[2] - a[2]) * 0.35]; }
+      previa = assentaPelaTela(p, cm, fantasma ? null : previa); fantasma = false;
       ultimoToque = { hit: hits[0], m };
       dica('Teclado no lugar? Toque em «Fixar aqui».');
-    } else if (!previa) dica('Aponte para a mesa e mexa o celular devagar.');
+    } else if (!previa || fantasma) {
+      // Mesa ainda não achada: mostra já o teclado no meio da tela (a 45 cm), só para enquadrar.
+      previa = assentaPelaTela([cm[12] - cm[8] * 0.45, cm[13] - cm[9] * 0.45, cm[14] - cm[10] * 0.45], cm, previa); fantasma = true;
+      dica('Procurando a mesa… mexa o celular de lado, devagar.');
+    }
+    if (querFixar && fantasma) querFixar = false;      // sem a mesa não dá para fixar
     if (querFixar && previa) {
       querFixar = false;
       modelo = previa; $('fixar').textContent = 'Mover';
@@ -441,7 +450,7 @@ function quadro(t, frame) {
   for (const v of pose.views) {
     const vp = camada.getViewport(v);
     gl.viewport(vp.x, vp.y, vp.width, vp.height);
-    desenha(mult(v.projectionMatrix, v.transform.inverse.matrix), atual, !fixado() ? 0.5 : oclui() ? 0.92 : 0.62);
+    desenha(mult(v.projectionMatrix, v.transform.inverse.matrix), atual, !fixado() ? (fantasma ? 0.3 : 0.5) : oclui() ? 0.92 : 0.62);
     if (verLeitura && fixado() && leitura && leitura.tex && !semCamera) mostraLeitura(vp);
   }
 }
