@@ -1,13 +1,13 @@
 // Screens, state, and the glue between camera, mic, fusion and sound.
-import { startCamera, onFrames } from './camera.js?v=202612181026';
-import { Keyboard, SCALES } from './keyboard.js?v=202612181026';
-import { Renderer } from './render.js?v=202612181026';
-import { startMic } from './audio-in.js?v=202612181026';
-import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js?v=202612181026';
-import { Synth, PRESETS } from './synth.js?v=202612181026';
-import { Debug, VERSAO } from './debug.js?v=202612181026';
-import { MesaFixa, aplica, inverte } from './estabiliza.js?v=202612181026';
-import { Leitor, Movimento, Gatilho, Fundo, mapaDoTeclado, teclaDoToque, quadPadrao } from './simples.js?v=202612181026';
+import { startCamera, onFrames } from './camera.js?v=202612181033';
+import { Keyboard, SCALES } from './keyboard.js?v=202612181033';
+import { Renderer } from './render.js?v=202612181033';
+import { startMic } from './audio-in.js?v=202612181033';
+import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js?v=202612181033';
+import { Synth, PRESETS } from './synth.js?v=202612181033';
+import { Debug, VERSAO } from './debug.js?v=202612181033';
+import { MesaFixa, aplica, inverte } from './estabiliza.js?v=202612181033';
+import { Leitor, Movimento, Gatilho, Fundo, mapaDoTeclado, teclaDoToque, quadPadrao } from './simples.js?v=202612181033';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'teclado-ar-v1';
@@ -80,7 +80,7 @@ $('startBtn').addEventListener('click', async () => {
     if (simples()) tracker = semLeitor();
     else {
       status.textContent = 'Carregando o leitor de mãos…';
-      tracker = await (await import('./hands.js?v=202612181026')).createHandTracker();
+      tracker = await (await import('./hands.js?v=202612181033')).createHandTracker();
     }
     usaCamera();
 

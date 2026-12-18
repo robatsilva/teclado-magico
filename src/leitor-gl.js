@@ -1,6 +1,7 @@
 // Desenho e leitura em WebGL, comuns à webcam parada: teclado por cima da imagem, imagem da
 // câmera «desentortada» para o plano do teclado e recorte da mão.
-import { malha } from './ar-geo.js?v=202612181026';
+import { malha } from './ar-geo.js?v=202612181033';
+import { Rotulos } from './rotulos-gl.js?v=202612181033';
 
 export class LeitorGL {
   constructor(canvas, opcoes = {}) {
@@ -28,6 +29,7 @@ export class LeitorGL {
     this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), gl.STATIC_DRAW);
     this.bufP = gl.createBuffer(); this.bufC = gl.createBuffer();
     this.video = this.novaTex(); this.masc = this.novaTex(); this.temMasc = false;
+    this.rotulos = new Rotulos(gl);
     this.alvo = null; this.alvoTex = null; this.w = 0; this.h = 0; this.px = null;
   }
   novaTex() {
@@ -100,5 +102,6 @@ export class LeitorGL {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, usa ? this.masc : null); gl.uniform1i(T.l.masc, 0);
     gl.drawArrays(gl.TRIANGLES, 0, g.n);
     gl.disableVertexAttribArray(T.l.c);
+    this.rotulos.desenha(m, ts, gr, usa ? this.masc : null);
   }
 }

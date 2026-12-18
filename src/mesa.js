@@ -1,15 +1,16 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181026';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181026';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181026';
-import { LeitorGL } from './leitor-gl.js?v=202612181026';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181026';
-import { Gravador } from './ar-grava.js?v=202612181026';
-import { achaPontas, Pontas } from './pontas.js?v=202612181026';
-import { Synth } from './synth.js?v=202612181026';
-import { startMic } from './audio-in.js?v=202612181026';
-import { VERSAO } from './debug.js?v=202612181026';
+import { teclas } from './ar-geo.js?v=202612181033';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181033';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181033';
+import { LeitorGL } from './leitor-gl.js?v=202612181033';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181033';
+import { Gravador } from './ar-grava.js?v=202612181033';
+import { nomeDaTecla } from './rotulos-gl.js?v=202612181033';
+import { achaPontas, Pontas } from './pontas.js?v=202612181033';
+import { Synth } from './synth.js?v=202612181033';
+import { startMic } from './audio-in.js?v=202612181033';
+import { VERSAO } from './debug.js?v=202612181033';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -19,6 +20,7 @@ const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); 
 
 let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
 let ultimaNota = -1e9;
+const ultimas = [];   // nomes das últimas notas, para mostrar na faixa de cima
 let foraTecl = false, quadroNovo = false, temVFC = false;
 let matriz = null, toques = 0, verLeitura = false, ultimoQuadro = -1;
 const pontas = new Pontas();
@@ -61,7 +63,8 @@ function toca(i, forca = 0.8) {
   if (i < 0) return;
   apertadas.set(i, performance.now() + 220); ultimaNota = performance.now();
   if (synth) synth.play(ts[i].midi, forca);
-  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, via: viaAtual });
+  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, nome: nomeDaTecla(ts, i), via: viaAtual });
+  ultimas.push(nomeDaTecla(ts, i)); if (ultimas.length > 8) ultimas.shift();
   notas.push({ t: performance.now(), i, midi: ts[i].midi, via: viaAtual }); if (notas.length > 500) notas.shift();
 }
 // Som e imagem podem perceber a mesma batida: quem chega primeiro toca.
@@ -154,7 +157,7 @@ function passo() {
   G.fundo(cfg.gira);
   if (matriz) G.teclado(cfg.gira ? girada(matriz) : matriz, ts, set, temMao ? 0.92 : 0.6, gr, temMao);
   if (verLeitura) G.miniatura();
-  dica(foraTecl ? 'Mais da metade do teclado está fora da imagem: arraste os cantos para dentro.' : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Toques: ${toques}${fundo.ref ? '' : ' · tire as mãos do teclado um instante'}${mic || cfg.soImagem ? '' : ' · sem microfone'}`);
+  dica(foraTecl ? 'Mais da metade do teclado está fora da imagem: arraste os cantos para dentro.' : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Saiu: ${ultimas.join(' ') || '—'}${fundo.ref ? '' : ' · tire as mãos do teclado um instante'}${mic || cfg.soImagem ? '' : ' · sem microfone'}`);
 }
 
 let salvando = false;
