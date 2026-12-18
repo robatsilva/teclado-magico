@@ -1,16 +1,16 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181206';
-import { Synth } from './synth.js?v=202612181206';
-import { startMic } from './audio-in.js?v=202612181206';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181206';
-import { Gravador } from './ar-grava.js?v=202612181206';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181206';
-import { achaPontas, Pontas } from './pontas.js?v=202612181206';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181206';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181206';
-import { VERSAO } from './debug.js?v=202612181206';
-import * as M from './metricas.js?v=202612181206';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181219';
+import { Synth } from './synth.js?v=202612181219';
+import { startMic } from './audio-in.js?v=202612181219';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181219';
+import { Gravador } from './ar-grava.js?v=202612181219';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181219';
+import { achaPontas, Pontas } from './pontas.js?v=202612181219';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181219';
+import { imagemParaGrade, noMapa } from './plano.js?v=202612181219';
+import { VERSAO } from './debug.js?v=202612181219';
+import * as M from './metricas.js?v=202612181219';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -247,7 +247,7 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181206').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
+  import('./maos-topo.js?v=202612181219').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, m, t, tocar) {

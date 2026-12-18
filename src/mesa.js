@@ -1,18 +1,18 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181206';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181206';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181206';
-import { LeitorGL } from './leitor-gl.js?v=202612181206';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181206';
-import { Gravador } from './ar-grava.js?v=202612181206';
-import { nomeDaTecla } from './rotulos-gl.js?v=202612181206';
-import { achaPontas, Pontas } from './pontas.js?v=202612181206';
-import { Synth } from './synth.js?v=202612181206';
-import { startMic } from './audio-in.js?v=202612181206';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181206';
-import { VERSAO } from './debug.js?v=202612181206';
-import * as M from './metricas.js?v=202612181206';
+import { teclas } from './ar-geo.js?v=202612181219';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181219';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181219';
+import { LeitorGL } from './leitor-gl.js?v=202612181219';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181219';
+import { Gravador } from './ar-grava.js?v=202612181219';
+import { nomeDaTecla } from './rotulos-gl.js?v=202612181219';
+import { achaPontas, Pontas } from './pontas.js?v=202612181219';
+import { Synth } from './synth.js?v=202612181219';
+import { startMic } from './audio-in.js?v=202612181219';
+import { imagemParaGrade, noMapa } from './plano.js?v=202612181219';
+import { VERSAO } from './debug.js?v=202612181219';
+import * as M from './metricas.js?v=202612181219';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -84,7 +84,7 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181206').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
+  import('./maos-topo.js?v=202612181219').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, m, t, tocar) {

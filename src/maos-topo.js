@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181206';
+import { desenhaEsqueleto } from './plano.js?v=202612181219';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -10,7 +10,8 @@ export async function criaMaosTopo() {
   const vision = await FilesetResolver.forVisionTasks(new URL('../vendor/mediapipe/wasm', import.meta.url).href);
   const cria = (delegate) => HandLandmarker.createFromOptions(vision, {
     baseOptions: { modelAssetPath: new URL('../models/hand_landmarker.task', import.meta.url).href, delegate },
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
+    // No processador (CPU), procurar a segunda mão a cada imagem custa metade do tempo: lá vale uma mão só.
+    runningMode: 'VIDEO', numHands: delegate === 'CPU' ? 1 : 2, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
   });
   // Em alguns celulares o leitor pela placa de vídeo (GPU) roda mas nunca acha mão nenhuma. Enquanto
   // nenhum dos dois jeitos viu uma mão, reveza GPU e processador (CPU); quem vir primeiro fica
