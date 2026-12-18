@@ -35,3 +35,27 @@ test('mão pousada, dedo que só anda de lado e mão inteira chegando não tocam
   [0, 0, 0, -6, -6, 0, 0, 0, 0].forEach((d, k) => { n += pts.passo(achaPontas(mascara([[60, base + d], [90, base + d], [120, base + d], [150, base + d]]), g.w, g.h, g.mapa), k * 33).length; });
   assert.equal(n, 0);
 });
+
+// Leitor de mãos: pontas com nome (mão + dedo) e base (meio da mão).
+const maoEm = (ys, bx = 100, by = 150) => [8, 12, 16, 20].map((j, k) => ({ id: 'Right' + j, x: 100 + 14 * k, y: by - 50 + ys[k], bx, by }));
+const roda = (quadros) => { const p = new Pontas({ levanta: 3, desce: 5, quieto: 1.5, subida: 5 }), n = []; quadros.forEach((q, k) => { for (const b of p.passo(q, k * 33)) n.push(b); }); return n; };
+const repouso = (n) => Array.from({ length: n }, () => maoEm([0, 0, 0, 0]));
+
+test('mão: dedo que levanta e bate toca uma vez, na posição real', () => {
+  const sobe = [-5, -10, -14, -14, -8, 0, 0, 0, 0];
+  const n = roda([...repouso(12), ...sobe.map((d) => maoEm([d, 0, 0, 0])), ...repouso(4)]);
+  assert.equal(n.length, 1); assert.ok(Math.abs(n[0].x - 100) < 1 && Math.abs(n[0].y - 100) < 1);
+});
+test('mão: a mão inteira deslizando não toca nada', () => {
+  const q = repouso(12); for (let k = 0; k < 12; k++) q.push(maoEm([0, 0, 0, 0], 100 - 3 * k, 150 - 8 + Math.abs(k - 4) * 2)); q.push(...Array.from({ length: 6 }, () => maoEm([0, 0, 0, 0], 64, 156)));
+  assert.equal(roda(q).length, 0);
+});
+test('mão: vizinho arrastado pelo dedo que levanta não toca', () => {
+  const med = [-6, -14, -20, -24, -24, -24, -24, -18, -8, 0, 0, 0], viz = [-3, -6, -7, -3, 0, 0, 0, 0, 0, 0, 0, 0];
+  const n = roda([...repouso(12), ...med.map((d, k) => maoEm([0, d, viz[k], 0])), ...repouso(4)]);
+  assert.equal(n.length, 1); assert.ok(Math.abs(n[0].x - 114) < 1);
+});
+test('mão: todos os dedos assentando juntos não tocam', () => {
+  const d = [-4, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -6, -4, -2, 0, 0, 0, 0];
+  assert.equal(roda([...repouso(12), ...d.map((v) => maoEm([v, v * 1.2, v * 1.1, v]))]).length, 0);
+});

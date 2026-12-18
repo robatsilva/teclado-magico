@@ -24,7 +24,7 @@ export function achaPontas(alfa, w, h, mapa, { lado = 5, salto = 3 } = {}) {
 
 // (ver Pontas.doSom) O microfone diz QUANDO; aqui se escolhe QUAL dedo, mesmo com batida pequena.
 export class Pontas {
-  constructor({ levanta = 2.5, desce = 3, janela = 650, perto = 12, quieto = 0.75, subida = 0 } = {}) { Object.assign(this, { levanta, desce, janela, perto, quieto, subida }); this.limpa(); }
+  constructor({ levanta = 2.5, desce = 3, janela = 650, perto = 12, quieto = 0.75, subida = 0, firme = 4, arrasto = 2 } = {}) { Object.assign(this, { levanta, desce, janela, perto, quieto, subida, firme, arrasto }); this.limpa(); }
   limpa() { this.trilhas = []; this.agora = 0; }
   // O som de uma batida chegou (tSom, já no relógio da imagem). O dedo que bateu é o que mais
   // desceu no meio segundo anterior. Devolve { x, y, desc } ou null se nenhum desceu.
@@ -36,10 +36,23 @@ export class Pontas {
       for (const q of tr.hist) { if (q.t < tSom - antes || q.t > tSom + 40) continue; if (!alto || q.y < alto.y) alto = q; fim = q; }
       if (!alto || !fim || fim.t <= alto.t) continue;
       const desc = fim.y - alto.y;
-      if (desc >= minimo && (!melhor || desc > melhor.desc)) melhor = { x: tr.x, y: fim.y, desc, tr };
+      if (desc >= minimo && (!melhor || desc > melhor.desc)) melhor = { x: tr.x, y: tr.ay, desc, tr };
     }
-    if (melhor) { melhor.tr.armado = false; melhor.tr.repouso = melhor.y; delete melhor.tr; }
+    if (melhor) { melhor.tr.armado = false; melhor.tr.repouso = melhor.tr.y; delete melhor.tr; }
     return melhor;
+  }
+  arrastado(tr, desc, t) {
+    if (tr.id == null) return false;
+    const mao = String(tr.id).replace(/\d+$/, '');
+    let juntos = 0;
+    for (const o of this.trilhas) {
+      if (o === tr || o.id == null || o.sumiu || String(o.id).replace(/\d+$/, '') !== mao) continue;
+      let a = Infinity, b = -Infinity;
+      for (const q of o.longo) if (q.t >= t - 350) { if (q.y < a) a = q.y; if (q.y > b) b = q.y; }
+      if (b - a > desc * this.arrasto) return true;
+      if (o.y - a >= desc * 0.5) juntos++;          // desceu junto com este
+    }
+    return juntos >= 2;                              // dois ou mais desceram juntos: a mão assentou, ninguém bateu
   }
   // pontas: saída de achaPontas. Devolve as batidas deste quadro: [{ x, y, forca }].
   passo(pontas, t) {
@@ -50,30 +63,34 @@ export class Pontas {
       livres.forEach((p, i) => { if (p.usada) return; if (tr.id != null || p.id != null) { if (tr.id === p.id) m = i; return; } const d = Math.abs(p.x - tr.x) + 0.3 * Math.abs(p.y - tr.y); if (d < dm) { dm = d; m = i; } });
       if (m < 0) { tr.sumiu = (tr.sumiu || 0) + 1; continue; }
       const p = livres[m]; p.usada = true; tr.sumiu = 0;
-      const vy = p.y - tr.y; tr.x = p.x; tr.y = p.y;
-      tr.hist.push({ t, y: p.y }); while (tr.hist.length && t - tr.hist[0].t > this.janela) tr.hist.shift();
-      tr.longo.push({ t, y: p.y }); while (tr.longo.length && t - tr.longo[0].t > 1600) tr.longo.shift();
+      // Ponta com base (bx, by = meio da mão, do leitor de mãos): a altura do dedo é medida contra a
+      // mão, assim a mão que desliza ou entra no teclado não conta como dedo descendo.
+      const y = p.by != null ? p.y - p.by : p.y, bx = p.bx || 0, by = p.by || 0;
+      const vy = y - tr.y; tr.x = p.x; tr.y = y; tr.ay = p.y;
+      tr.hist.push({ t, y, bx, by }); while (tr.hist.length && t - tr.hist[0].t > this.janela) tr.hist.shift();
+      tr.longo.push({ t, y }); while (tr.longo.length && t - tr.longo[0].t > 1600) tr.longo.shift();
       tr.parado = Math.abs(vy) <= this.quieto ? tr.parado + 1 : 0;
       if (!tr.armado) {
-        if (p.y > tr.repouso) tr.repouso = p.y;                                   // afundou mais: novo repouso
-        else if (p.y <= tr.repouso - this.levanta) { tr.armado = true; tr.hist = [{ t, y: p.y }]; }   // levantou: vale de novo
+        if (y > tr.repouso) tr.repouso = y;                                   // afundou mais: novo repouso
+        else if (y <= tr.repouso - this.levanta) { tr.armado = true; tr.hist = [{ t, y, bx, by }]; }   // levantou: vale de novo
         continue;
       }
       let alto = tr.hist[0]; for (const q of tr.hist) if (q.y < alto.y) alto = q;         // ponto mais levantado da janela
-      const desc = p.y - alto.y;
+      const desc = y - alto.y, andou = Math.abs(bx - alto.bx) + Math.abs(by - alto.by);
       // Dedo vizinho mexe um pouco junto com o que bate (sobe pouco e afunda). Batida de verdade
       // sobe bastante antes: mede a subida contra onde o dedo repousava antes de levantar.
       let subiu = Infinity;
       if (this.subida > 0) { const ys = []; for (const q of tr.longo) if (q.t <= alto.t - 60 && q.t >= alto.t - 900) ys.push(q.y); ys.sort((m, n) => m - n); subiu = ys.length >= 3 ? ys[ys.length >> 1] - alto.y : Infinity; }   // repouso = mediana de antes
-      if (desc >= this.desce && subiu >= this.subida && tr.parado >= 1 && tr.idade >= 3) {
-        saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 8) });
-        tr.armado = false; tr.repouso = p.y;
+      if (desc >= this.desce && subiu >= this.subida && andou <= this.firme && tr.parado >= 1 && tr.idade >= 3) {
+        // Outro dedo da mesma mão mexendo muito mais que este: este só foi arrastado junto, não bateu.
+        if (!this.arrastado(tr, desc, t)) saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 8) });
+        tr.armado = false; tr.repouso = y;
       }
       tr.idade++;
     }
     this.trilhas = this.trilhas.filter((tr) => (tr.sumiu || 0) < 4);
     this.agora = t;
-    for (const p of livres) if (!p.usada) this.trilhas.push({ id: p.id, x: p.x, y: p.y, longo: [{ t, y: p.y }], hist: [{ t, y: p.y }], parado: 0, armado: true, repouso: p.y, idade: 0 });
+    for (const p of livres) if (!p.usada) { const y = p.by != null ? p.y - p.by : p.y, bx = p.bx || 0, by = p.by || 0; this.trilhas.push({ id: p.id, x: p.x, y, ay: p.y, longo: [{ t, y }], hist: [{ t, y, bx, by }], parado: 0, armado: true, repouso: y, idade: 0 }); }
     // Muitos dedos «batendo» no mesmo quadro = a mão inteira andou, não é batida.
     return saida.length > 2 ? [] : saida;
   }

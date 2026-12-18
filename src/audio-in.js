@@ -16,7 +16,7 @@ export async function startMic(ctx, { onOnset, onLevel, onSnippet, onStale, chan
   const processingOn = ['echoCancellation', 'noiseSuppression', 'autoGainControl']
     .filter((k) => settings[k] === true);
 
-  await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=202612181046', import.meta.url));
+  await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=202612181114', import.meta.url));
   const src = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, 'onset-processor', {
     numberOfInputs: 1, numberOfOutputs: 0,

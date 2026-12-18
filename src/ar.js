@@ -1,14 +1,14 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181046';
-import { Synth } from './synth.js?v=202612181046';
-import { startMic } from './audio-in.js?v=202612181046';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181046';
-import { Gravador } from './ar-grava.js?v=202612181046';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181046';
-import { achaPontas, Pontas } from './pontas.js?v=202612181046';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181046';
-import { VERSAO } from './debug.js?v=202612181046';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181114';
+import { Synth } from './synth.js?v=202612181114';
+import { startMic } from './audio-in.js?v=202612181114';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181114';
+import { Gravador } from './ar-grava.js?v=202612181114';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181114';
+import { achaPontas, Pontas } from './pontas.js?v=202612181114';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181114';
+import { VERSAO } from './debug.js?v=202612181114';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -136,7 +136,7 @@ function toca(i, forca = 0.8) {
   if (i < 0) return;
   apertadas.set(i, performance.now() + 220); ultimaNota = performance.now();
   if (synth) synth.play(ts[i].midi, forca);
-  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, nome: nomeDaTecla(ts, i), via: viaAtual });
+  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, nome: nomeDaTecla(ts, i), via: viaAtual, camada: comMaos ? 'mao' : temMao ? 'recorte' : 'movimento' });
   ultimas.push(nomeDaTecla(ts, i)); if (ultimas.length > 8) ultimas.shift();
 }
 let viaAtual = 'tela';
@@ -205,18 +205,20 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181046').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
+  import('./maos-topo.js?v=202612181114').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(px, t) {
   if (!maos) return false;
   let d; try { d = maos.detecta(px, gr.w, gr.h, t); } catch (_) { maos = null; return false; }
   if (d.maos) semMaoHa = 0; else semMaoHa++;
+  grav.anota(d.pontas.map((p) => p.id.slice(-2) + ':' + Math.round(p.x) + '/' + p.y.toFixed(1) + '/' + (p.y - p.by).toFixed(1)).join(' '));
   const vale = semMaoHa < 10;
   if (vale !== comMaos) { comMaos = vale; pontas.limpa(); gat.limpa(); pontasMao.limpa(); }
   if (!vale) return false;
   folga = 0;
-  const pts = d.pontas.filter((p) => { const v = gr.mapa.v[Math.round(p.y) * gr.w + Math.round(p.x)]; return v >= 0.03 && v <= 1.05; });
+  // Dedo curto (mindinho) pousa um pouco antes da beirada da tecla: vale até 2 cm para fora.
+  const pts = d.pontas.filter((p) => { const v = gr.mapa.v[Math.round(p.y) * gr.w + Math.round(p.x)]; return v >= (/4$/.test(p.id) ? 0.03 : -0.15) && v <= 1.05; });   // polegar fica fora das teclas e não conta
   for (const b of pontasMao.passo(pts, t)) tocaPonta(b);
   return true;
 }
