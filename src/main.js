@@ -1,20 +1,20 @@
 // Screens, state, and the glue between camera, mic, fusion and sound.
-import { startCamera, onFrames } from './camera.js?v=202612172211';
-import { createHandTracker } from './hands.js?v=202612172211';
-import { Keyboard, SCALES } from './keyboard.js?v=202612172211';
-import { Renderer } from './render.js?v=202612172211';
-import { startMic } from './audio-in.js?v=202612172211';
-import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js?v=202612172211';
-import { Synth, PRESETS } from './synth.js?v=202612172211';
-import { Debug, VERSAO } from './debug.js?v=202612172211';
-import { MesaFixa, aplica, inverte } from './estabiliza.js?v=202612172211';
+import { startCamera, onFrames } from './camera.js?v=202612180821';
+import { Keyboard, SCALES } from './keyboard.js?v=202612180821';
+import { Renderer } from './render.js?v=202612180821';
+import { startMic } from './audio-in.js?v=202612180821';
+import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js?v=202612180821';
+import { Synth, PRESETS } from './synth.js?v=202612180821';
+import { Debug, VERSAO } from './debug.js?v=202612180821';
+import { MesaFixa, aplica, inverte } from './estabiliza.js?v=202612180821';
+import { Leitor, Movimento, Gatilho, Fundo, mapaDoTeclado, teclaDoToque, quadPadrao } from './simples.js?v=202612180821';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'teclado-ar-v1';
 
 const settings = {
   instrument: 'piano', sensitivity: 6, gateMs: 60, visionOnly: false,
-  facing: 'environment', calFacing: null, fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
+  modo: 'simples', escalaAuto: true, quads: {}, facing: 'environment', calFacing: null, fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
   ...load(),
 };
 
@@ -47,6 +47,15 @@ const mesa = new MesaFixa();     // só na traseira: prende o teclado à mesa
 let T = null;                    // referência → imagem de agora
 let avisoPerdido = false;
 
+// Modo simples: teclado fixo na tela, tecla pelo movimento (sem leitor de mãos).
+const simples = () => settings.modo !== 'maos';
+const leitor = new Leitor(), mov = new Movimento(), gat = new Gatilho(), fundo = new Fundo();
+const mascara = document.createElement('canvas');
+let mapa = null, mapaChave = '', alfa = null, quietoDesde = 0, desvioFundo = 0, cobertoDesde = 0, toques = 0;
+const pendS = [];                // batidas ouvidas, à espera da imagem
+const ultima = { som: -1e9, imagem: -1e9 };
+const semLeitor = () => ({ mirror: true, delegate: '—', inferMs: 0, tracks: new Map(), store: { tracks: new Map(), hands: [], historyMs: 0 }, latestTime: () => 0, process: () => [] });
+
 // ---------- Start ----------
 $('startBtn').addEventListener('click', async () => {
   const status = $('startStatus');
@@ -68,8 +77,11 @@ $('startBtn').addEventListener('click', async () => {
     mic.setSensitivity(settings.sensitivity);
     if (mic.processingOn.length) toast('Este navegador filtra o microfone; algumas batidas podem se perder. Prefira o Chrome no Android.', 7000);
 
-    status.textContent = 'Carregando o leitor de mãos…';
-    tracker = await createHandTracker();
+    if (simples()) tracker = semLeitor();
+    else {
+      status.textContent = 'Carregando o leitor de mãos…';
+      tracker = await (await import('./hands.js?v=202612180821')).createHandTracker();
+    }
     usaCamera();
 
     await requestWakeLock();
@@ -97,7 +109,7 @@ const traseira = () => settings.facing === 'environment';
 function usaCamera() {
   tracker.mirror = renderer.mirror = !traseira();
   tracker.store.tracks.clear(); tracker.store.hands = [];
-  mesa.limpa(); T = null; pending.length = 0;
+  mesa.limpa(); T = null; pending.length = 0; pendS.length = 0;
   kb.quad = null; saveKeyboard();
   lowRes = false; slowSince = 0;
   if (settings.calFacing !== settings.facing) { settings.calibrated = false; settings.L = 0; save(); }   // cada câmera tem seu atraso
@@ -142,7 +154,9 @@ function step(t) {
   const fit = kb.fit(video.videoWidth, video.videoHeight);
   if (fit === 'rescaled') debug.record('fit', { result: fit, w: video.videoWidth, h: video.videoHeight });
   if (fit === 'invalid') {
-    debug.record('fit', { result: fit, w: video.videoWidth, h: video.videoHeight }); saveKeyboard(); toast('A câmera mudou de posição. Coloque o teclado de novo.', 4000); enter('place'); }
+    debug.record('fit', { result: fit, w: video.videoWidth, h: video.videoHeight }); saveKeyboard(); if (!simples()) toast('A câmera mudou de posição. Coloque o teclado de novo.', 4000); enter('place'); }
+  if (settings.escalaAuto) { const d = video.videoHeight > video.videoWidth ? 'easy' : 'major'; if (kb.scale !== d) { kb.scale = d; if (test) setTest(true); } }   // em pé: 5 teclas; deitado: 8
+  if (simples()) return stepSimples(t);
   T = kb.quad ? mesa.atual(video, t) : null;
   const volta = T && inverte(T);
   hands = tracker.process(video, t, kb.quad ? (x, y) => kb.keyAt(x, y) : null, volta && ((p) => aplica(volta, p)));
@@ -179,6 +193,90 @@ function step(t) {
   });
 }
 
+// ---------- Modo simples ----------
+const chaveQuad = () => `${settings.facing}-${video.videoHeight > video.videoWidth ? 'pe' : 'deitado'}`;
+function preparaSimples() {
+  const W = video.videoWidth, H = video.videoHeight, g = settings.quads[chaveQuad()];
+  const q = g ? Object.fromEntries(Object.entries(g).map(([k, p]) => [k, { x: p.x * W, y: p.y * H }])) : quadPadrao(traseira(), W, H);
+  kb.setQuad(q, W, H);
+  mov.limpa(); gat.limpa(); fundo.limpa(); quietoDesde = 0; cobertoDesde = 0; pendS.length = 0; mesa.limpa(); T = null;
+}
+function guardaQuadSimples() {
+  const W = video.videoWidth, H = video.videoHeight;
+  settings.quads[chaveQuad()] = Object.fromEntries(Object.entries(kb.quad).map(([k, p]) => [k, { x: p.x / W, y: p.y / H }]));
+  save();
+}
+function stepSimples(t) {
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!kb.quad) preparaSimples();
+  const f = leitor.le(video, !traseira());
+  const chave = JSON.stringify(kb.quad) + f.w + f.h;
+  if (chave !== mapaChave) { mapaChave = chave; mapa = mapaDoTeclado(kb, f.w, f.h, W, H); alfa = new Uint8Array(f.w * f.h); fundo.limpa(); }
+  const r = mov.poe(f.g, t, f.w, mapa);
+  debug.frame(t);
+
+  // Fundo: com o celular parado, aprende a cena; o que entrar depois aparece por cima das teclas.
+  // Com o celular na mão (a câmera anda) não dá: as teclas ficam transparentes.
+  const quieto = r && !r.dx && !r.dy && mov.agito < 3;
+  quietoDesde = quieto ? quietoDesde || t : 0;
+  if (!fundo.ref && quietoDesde && t - quietoDesde > 900) { fundo.captura(f.rgba); desvioFundo = mov.desvio; cobertoDesde = 0; }
+  if (fundo.ref && mov.desvio - desvioFundo > 3.5) fundo.limpa();
+  let frente = null;
+  if (fundo.ref) {
+    const coberto = fundo.frente(f.rgba, alfa, mapa, f.w);
+    cobertoDesde = coberto > 0.7 ? cobertoDesde || t : 0;
+    if (cobertoDesde && t - cobertoDesde > 1500) fundo.limpa();          // a luz ou a cena mudou: aprende de novo
+    else if (coberto <= 0.7) frente = pintaMascara(f.w, f.h);
+  }
+
+  if (mode === 'play') {
+    const ev = gat.passo(r, mapa, f.w);
+    if (settings.debug && (gat.ant || ev)) debug.record('gat', { y: gat.ant && +gat.ant.y.toFixed(1), topo: gat.topo && +gat.topo.y.toFixed(1), armado: gat.armado, ev: !!ev, dx: r && r.dx, dy: r && r.dy });
+    if (ev) tocaSimples(ev.t, 'imagem', clamp(0.45 + ev.forca * 6, 0.4, 1), ev.t - 140, ev.t + 10);
+  }
+  resolveSimples();
+
+  if (t - lastStats > 2000) {
+    lastStats = t;
+    debug.record('stats', { fps: debug.fps, camLag: Math.round(camLag), w: W, h: H, mode, modo: 'simples', facing: settings.facing,
+      agito: +mov.agito.toFixed(1), desvio: Math.round(mov.desvio), fundo: !!fundo.ref, teclas: kb.count, ctx: ctx && ctx.state });
+  }
+  $('vistas').textContent = `toques: ${toques} · ${debug.fps} q/s · ${VERSAO.slice(4)}`;
+  renderer.showHandles = mode === 'adjust';
+  renderer.draw({ hands: [], keyboard: kb, frente, alfaTeclas: frente ? 1 : 0.55 });
+  debug.render({ camLag: Math.round(camLag) + 'ms', agito: mov.agito.toFixed(1), desvio: Math.round(mov.desvio), fundo: fundo.ref ? 'sim' : 'não',
+    res: `${W}x${H}`, teclas: kb.count, mode, k: settings.sensitivity });
+}
+function pintaMascara(w, h) {
+  if (mascara.width !== w || mascara.height !== h) { mascara.width = w; mascara.height = h; }
+  const c = mascara.getContext('2d'), img = c.createImageData(w, h);
+  for (let i = 0; i < alfa.length; i++) img.data[i * 4 + 3] = alfa[i];
+  c.putImageData(img, 0, 0);
+  return mascara;
+}
+// Som e imagem podem perceber a mesma batida: quem chega primeiro toca, o outro é ignorado.
+function tocaSimples(t, via, vel, t0, t1) {
+  const agora = performance.now(), outra = via === 'som' ? 'imagem' : 'som';
+  if (agora - ultima[outra] < 260) return;
+  const r = teclaDoToque(mov.energia(t0, t1), mapa, kb.count);
+  if (r.key == null) { debug.record('drop', { reason: r.motivo, via }); return; }
+  const tocadas = playKeys([r.key], vel, t);
+  if (!tocadas.length) return;
+  ultima[via] = agora; toques++;
+  afterNote({ keys: tocadas, via, lag: agora - t, best: { score: r.n, down: 0 } });
+}
+function resolveSimples() {
+  const agora = performance.now();
+  while (pendS.length) {
+    const o = pendS[0];
+    if (mov.ultimo() < o.t + 20 && agora - o.received < 120) return;     // espera a imagem do instante da batida
+    pendS.shift();
+    const vel = clamp(0.35 + 0.65 * Math.log10(Math.max(1, o.ratio / settings.sensitivity)) / 1.5, 0.35, 1);
+    // O microfone do celular atrasa de 30 a 150 ms: olha um trecho largo antes do som.
+    tocaSimples(o.t, 'som', vel, o.t - 260, o.t + 40);
+  }
+}
+
 function watchFrameRate(t) {
   if (lowRes || debug.frames.length < 2 || !hands.length) { slowSince = 0; return; }
   if (debug.fps < 20) {
@@ -189,12 +287,13 @@ function watchFrameRate(t) {
 
 // ---------- Placement: two-hand span gesture ----------
 function enter(m) {
+  if (simples() && (m === 'place' || m === 'calibrate')) { if (m === 'place') preparaSimples(); m = 'play'; }
   debug.record('mode', { from: mode, to: m });
   mode = m;
   $('skipBtn').hidden = m !== 'calibrate';
   $('doneAdjustBtn').hidden = m !== 'adjust';
   place = null; calib = null;
-  $('moverBtn').hidden = m === 'place';
+  $('moverBtn').hidden = m === 'place' || simples();
   tracker.store.historyMs = m === 'calibrate' ? 30000 : 600;   // calibration needs the whole session
   if (m === 'place') {
     kb.quad = null; mesa.limpa(); T = null; avisoPerdido = false;
@@ -270,7 +369,7 @@ view.addEventListener('pointermove', (e) => {
   kb.quad[renderer.dragging] = { x: p.x, y: p.y };
 });
 view.addEventListener('pointerup', () => { if (renderer.dragging) { renderer.dragging = null; saveKeyboard(); } });
-$('doneAdjustBtn').addEventListener('click', () => enter('play'));
+$('doneAdjustBtn').addEventListener('click', () => { if (simples()) guardaQuadSimples(); enter('play'); });
 $('skipBtn').addEventListener('click', () => { settings.calibrated = true; settings.calFacing = settings.facing; save(); enter('play'); });
 
 // ---------- Audio onsets → fusion ----------
@@ -280,6 +379,7 @@ function onOnset(o) {
   debug.record('onset', { tOnset: o.t, ratio: o.ratio, peak: o.peak, self });
   flashMeter();
   if (self) return;
+  if (simples()) { if (mode === 'play' && !settings.visionOnly) { pendS.push({ ...o, received: performance.now() }); resolveSimples(); } return; }
   if (mode === 'calibrate') return calibOnset(o);
   if (mode !== 'play' || settings.visionOnly || !kb.quad) return;
   pending.push({ ...o, tTap: o.t - settings.L, received: performance.now() });
@@ -422,8 +522,11 @@ function checkLight() {
 function applySettingsUI() {
   const inst = $('instrument'), sc = $('scale');
   inst.innerHTML = Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
-  sc.innerHTML = Object.entries(SCALES).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('');
-  inst.value = settings.instrument; sc.value = kb.scale;
+  sc.innerHTML = '<option value="auto">Automático (em pé 5, deitado 8)</option>' + Object.entries(SCALES).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('');
+  inst.value = settings.instrument; sc.value = settings.escalaAuto ? 'auto' : kb.scale;
+  $('modoSel').value = simples() ? 'simples' : 'maos';
+  for (const id of ['replaceBtn', 'calibBtn']) $(id).hidden = simples();
+  $('padraoBtn').hidden = !simples();
   $('octave').value = kb.octave;
   $('sens').value = settings.sensitivity; $('sensOut').value = settings.sensitivity;
   $('gate').value = settings.gateMs; $('gateOut').value = settings.gateMs;
@@ -436,7 +539,9 @@ function applySettingsUI() {
 
 $('settingsBtn').addEventListener('click', () => { applySettingsUI(); $('settings').showModal(); });
 $('instrument').addEventListener('change', (e) => { settings.instrument = synth.preset = e.target.value; save(); synth.play(kb.midi(0), 0.6); });
-$('scale').addEventListener('change', (e) => { kb.scale = e.target.value; saveKeyboard(); if (test) setTest(true); });
+$('scale').addEventListener('change', (e) => { settings.escalaAuto = e.target.value === 'auto'; if (!settings.escalaAuto) kb.scale = e.target.value; saveKeyboard(); if (test) setTest(true); });
+$('modoSel').addEventListener('change', (e) => { settings.modo = e.target.value; save(); location.reload(); });   // o outro modo carrega outro código
+$('padraoBtn').addEventListener('click', () => { $('settings').close(); delete settings.quads[chaveQuad()]; save(); preparaSimples(); });
 $('octDown').addEventListener('click', () => { kb.octave = Math.max(1, kb.octave - 1); $('octave').value = kb.octave; saveKeyboard(); });
 $('octUp').addEventListener('click', () => { kb.octave = Math.min(7, kb.octave + 1); $('octave').value = kb.octave; saveKeyboard(); });
 $('sens').addEventListener('input', (e) => { settings.sensitivity = +e.target.value; $('sensOut').value = e.target.value; mic && mic.setSensitivity(settings.sensitivity); save(); });

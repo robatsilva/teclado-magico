@@ -1,6 +1,6 @@
 // Draws the mirrored camera image, the keyboard in perspective, fingertips and key presses.
-import { TIPS } from './hands.js?v=202612172211';
-import { aplica } from './estabiliza.js?v=202612172211';
+import { TIPS } from './tracks.js?v=202612180821';
+import { aplica } from './estabiliza.js?v=202612180821';
 
 const FINGERS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
 const PALM = [0, 1, 5, 9, 13, 17];
@@ -20,7 +20,7 @@ export class Renderer {
 
   press(key, vel = 0.8) { this.pressed.set(key, { t: performance.now(), vel }); }
 
-  draw({ hands, keyboard, showHands = true, placing = null, flash = 0, T = null }) {
+  draw({ hands, keyboard, showHands = true, placing = null, flash = 0, T = null, frente = null, alfaTeclas = 1 }) {
     const { canvas, video, ctx } = this;
     const W = video.videoWidth, H = video.videoHeight;
     if (!W) return;
@@ -36,9 +36,11 @@ export class Renderer {
     if (keyboard.quad) {
       ctx.save();
       if (T) ctx.transform(T.a, T.b, -T.b, T.a, T.tx, T.ty);
+      ctx.globalAlpha = alfaTeclas;
       this.drawKeyboard(keyboard, hands);
       ctx.restore();
-      this.drawRealHands(naTela, W, H);   // a mão de verdade passa por cima das teclas
+      this.drawRealHands(naTela, W, H);
+      if (frente) this.drawFrente(frente, W, H);   // a mão de verdade passa por cima das teclas
     }
     if (placing) this.drawPlacing(placing);
     if (showHands) this.drawHands(naTela);
@@ -105,6 +107,20 @@ export class Renderer {
       c.beginPath(); PALM.forEach((i, j) => (j ? c.lineTo(p[i].x, p[i].y) : c.moveTo(p[i].x, p[i].y)));
       c.closePath(); c.fill(); c.stroke();
     }
+    c.globalCompositeOperation = 'source-in';
+    c.save(); if (this.mirror) { c.translate(W, 0); c.scale(-1, 1); } c.drawImage(this.video, 0, 0, W, H); c.restore();
+    this.ctx.drawImage(m, 0, 0);
+  }
+
+  // Modo simples: 'frente' é uma máscara pequena (alfa) do que está sobre a mesa; cola o vídeo
+  // dessas regiões por cima das teclas, então a mão ou o objeto aparece por cima delas.
+  drawFrente(frente, W, H) {
+    const m = this.mask, c = m.getContext('2d');
+    if (m.width !== W || m.height !== H) { m.width = W; m.height = H; }
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, W, H);
+    c.imageSmoothingEnabled = true;
+    c.drawImage(frente, 0, 0, W, H);
     c.globalCompositeOperation = 'source-in';
     c.save(); if (this.mirror) { c.translate(W, 0); c.scale(-1, 1); } c.drawImage(this.video, 0, 0, W, H); c.restore();
     this.ctx.drawImage(m, 0, 0);

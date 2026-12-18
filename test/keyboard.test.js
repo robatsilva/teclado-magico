@@ -83,6 +83,6 @@ test('scales and note names', () => {
   const kb = new Keyboard();
   assert.equal(kb.label(0), 'Dó'); assert.equal(kb.label(7), 'Dó'); assert.equal(kb.midi(0), 60);
   kb.scale = 'minor'; assert.equal(kb.label(0), 'Lá');
-  for (const [k, s] of Object.entries(SCALES)) assert.equal(s.steps.length, k === 'easy' ? 5 : 8);
+  for (const [k, s] of Object.entries(SCALES)) assert.equal(s.steps.length, k === 'easy' ? 5 : k === 'two' ? 15 : 8);
   assert.equal(noteName(61), 'C♯4'); assert.equal(noteName(21), 'A0');
 });

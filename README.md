@@ -31,3 +31,21 @@ sem service worker, servidor local.
 - Publicar: `node tools/carimba.mjs` (carimba a versão) e `git push`.
 - Falta: teste em celular com mão de verdade (Ajustes > Teste de acerto, depois Salvar dados do teste).
 - Ainda não tem: teclas pretas, músicas para seguir.
+
+## Modo simples (padrão desde 18/12/2026)
+
+O teclado fica desenhado por cima da imagem da câmera, num lugar fixo da tela. Não usa leitor de
+mãos: a tecla sai de **o que se mexeu** dentro do teclado, olhando a ponta do movimento. Serve
+uma mão só, luva, lápis ou brinquedo.
+
+- **Quando tocou:** o som da batida na mesa, ou só a imagem (algo desce e para). Por isso funciona
+  no ar, sem mesa.
+- **Celular na mão:** o tremor da câmera é medido fora do teclado e descontado.
+- **Mão na frente das teclas:** com o celular parado, o app aprende o fundo vazio e desenha por
+  cima das teclas tudo que entrar. Com o celular na mão, as teclas ficam transparentes.
+- **Deitado:** 8 teclas (ou 15, nos ajustes). **Em pé:** 5 teclas.
+- O modo antigo (leitor de mãos) continua nos ajustes.
+
+Ensaio no computador (mãos de foto, 40 batidas por rodada): frontal 40/40 com som e 40/40 só
+imagem; traseira 40/40 com som e 38/40 só imagem; traseira balançando 40/40 com som e 38/40 só
+imagem. Ainda falta o teste em celular de verdade.

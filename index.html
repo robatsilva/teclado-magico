@@ -9,30 +9,28 @@
   <meta name="robots" content="noindex">
   <title>Teclado Mágico</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=202612172211">
+  <link rel="stylesheet" href="./style.css?v=202612180821">
 </head>
 <body>
   <main id="app">
     <section id="start" class="screen">
       <h1>Teclado Mágico</h1>
-      <p class="lede">Toque piano em qualquer mesa. O celular vê seus dedos e ouve as batidas.</p>
+      <p class="lede">Toque piano em qualquer lugar. O teclado aparece na tela, por cima da imagem da câmera, e você toca com a mão ou com qualquer objeto.</p>
       <fieldset class="escolha">
-        <legend>Onde vai ficar o celular?</legend>
-        <label><input type="radio" name="facing" value="environment" checked><span><b>Comigo, apontado para a mesa</b>Câmera traseira, vejo minhas mãos. Reconhece melhor.</span></label>
-        <label><input type="radio" name="facing" value="user"><span><b>Na minha frente</b>Câmera frontal, como espelho. Precisa ficar no alto.</span></label>
+        <legend>Qual câmera?</legend>
+        <label><input type="radio" name="facing" value="environment" checked><span><b>Traseira</b>Aponto o celular e vejo minha mão no teclado</span></label>
+        <label><input type="radio" name="facing" value="user"><span><b>Frontal</b>Celular na minha frente, como espelho</span></label>
       </fieldset>
-      <ol class="steps" id="passosFrontal" hidden>
-        <li>Apoie o celular deitado de lado em cima de algo alto, uns 30 cm acima da mesa (uma pilha de livros), com a tela virada para você.</li>
-        <li>Incline bem para baixo, até suas duas mãos aparecerem no meio da tela. Com o celular baixo, na altura da mesa, ele não reconhece as mãos.</li>
-        <li>Use boa luz: no escuro ou com luz muito amarela ele erra mais.</li>
-        <li>Use fone com fio, se tiver.</li>
-      </ol>
       <ol class="steps" id="passosTraseira">
-        <li>Prenda o celular no peito ou num suporte, deitado de lado, com a tela virada para você.</li>
-        <li>Aponte a câmera inclinada para a mesa, não reta de cima, até ver as duas mãos inteiras.</li>
-        <li>Deixe um objeto na mesa, perto das mãos: ele ajuda o teclado a ficar preso no lugar.</li>
-        <li>Use boa luz: no escuro ou com luz muito amarela ele erra mais.</li>
-        <li>Use fone com fio, se tiver.</li>
+        <li>Aponte a câmera para a mesa, ou para a sua mão no ar: o teclado fica na tela.</li>
+        <li>Para tocar, desça o dedo (ou um lápis) em cima da tecla e pare.</li>
+        <li>Celular deitado: 8 teclas. Em pé: 5 teclas maiores.</li>
+        <li>Apoiado e parado responde melhor que na mão.</li>
+      </ol>
+      <ol class="steps" id="passosFrontal" hidden>
+        <li>Apoie o celular na sua frente, com a tela virada para você.</li>
+        <li>Ponha as mãos onde o teclado aparece e, para tocar, desça o dedo na tecla e pare.</li>
+        <li>Celular deitado: 8 teclas. Em pé: 5 teclas maiores.</li>
       </ol>
       <button id="startBtn" class="primary">Começar</button>
       <p id="startStatus" class="status" role="status"></p>
@@ -61,6 +59,7 @@
         <form method="dialog">
           <h2>Ajustes</h2>
           <label>Câmera <select id="facingSel"><option value="user">Frontal (na minha frente)</option><option value="environment">Traseira (apontada para a mesa)</option></select></label>
+          <label>Modo <select id="modoSel"><option value="simples">Simples: qualquer mão ou objeto</option><option value="maos">Rastrear os dedos (experimental)</option></select></label>
           <label>Som <select id="instrument"></select></label>
           <label>Teclas <select id="scale"></select></label>
           <div class="row">Mais grave / mais agudo
@@ -68,14 +67,15 @@
           </div>
           <label>Força mínima da batida <input id="sens" type="range" min="2.5" max="20" step="0.5"><output id="sensOut"></output></label>
           <label>Ignorar o próprio som (ms) <input id="gate" type="range" min="0" max="200" step="5"><output id="gateOut"></output></label>
-          <label class="check"><input id="visionOnly" type="checkbox"> Só câmera (mesa macia ou lugar barulhento)</label>
+          <label class="check"><input id="visionOnly" type="checkbox"> Ignorar o som da batida (lugar barulhento)</label>
           <label class="check"><input id="fillLight" type="checkbox"> Luz na borda da tela</label>
           <label class="check"><input id="testOn" type="checkbox"> Teste de acerto (toque a tecla amarela)</label>
           <label class="check"><input id="debugOn" type="checkbox"> Mostrar números técnicos</label>
           <p class="small">Atraso medido: <output id="latOut">—</output> ms</p>
           <div class="buttons">
             <button type="button" id="replaceBtn">Mudar o teclado de lugar</button>
-            <button type="button" id="adjustBtn">Ajustar cantos</button>
+            <button type="button" id="adjustBtn">Mover ou esticar o teclado</button>
+            <button type="button" id="padraoBtn">Teclado no lugar padrão</button>
             <button type="button" id="calibBtn">Acertar o tempo</button>
             <button type="button" id="exportBtn">Salvar dados do teste</button>
           </div>
@@ -85,6 +85,6 @@
     </section>
   </main>
   <div id="toast" class="toast" role="alert" hidden></div>
-  <script type="module" src="./src/main.js?v=202612172211"></script>
+  <script type="module" src="./src/main.js?v=202612180821"></script>
 </body>
 </html>

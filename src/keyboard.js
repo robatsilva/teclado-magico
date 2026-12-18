@@ -5,6 +5,7 @@
 export const SCALES = {
   major:      { name: 'Dó maior (8 teclas)', steps: [0, 2, 4, 5, 7, 9, 11, 12] },
   easy:       { name: 'Fácil: Dó a Sol (5 teclas)', steps: [0, 2, 4, 5, 7] },
+  two:        { name: 'Duas oitavas (15 teclas)', steps: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24] },
   pentatonic: { name: 'Pentatônica (nada soa errado)', steps: [0, 2, 4, 7, 9, 12, 14, 16] },
   minor:      { name: 'Lá menor', steps: [-3, -1, 0, 2, 4, 5, 7, 9] },
 };
