@@ -1,6 +1,6 @@
 // Draws the mirrored camera image, the keyboard in perspective, fingertips and key presses.
-import { TIPS } from './tracks.js?v=202612181259';
-import { aplica } from './estabiliza.js?v=202612181259';
+import { TIPS } from './tracks.js?v=202612181303';
+import { aplica } from './estabiliza.js?v=202612181303';
 
 const FINGERS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
 const PALM = [0, 1, 5, 9, 13, 17];
