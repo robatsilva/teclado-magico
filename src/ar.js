@@ -1,16 +1,16 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181303';
-import { Synth } from './synth.js?v=202612181303';
-import { startMic } from './audio-in.js?v=202612181303';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181303';
-import { Gravador } from './ar-grava.js?v=202612181303';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181303';
-import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181303';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181303';
-import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181303';
-import { VERSAO } from './debug.js?v=202612181303';
-import * as M from './metricas.js?v=202612181303';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181304';
+import { Synth } from './synth.js?v=202612181304';
+import { startMic } from './audio-in.js?v=202612181304';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181304';
+import { Gravador } from './ar-grava.js?v=202612181304';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181304';
+import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181304';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181304';
+import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181304';
+import { VERSAO } from './debug.js?v=202612181304';
+import * as M from './metricas.js?v=202612181304';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -248,7 +248,7 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181303').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
+  import('./maos-topo.js?v=202612181304').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, paraGrade, t, tocar) {
@@ -379,7 +379,10 @@ async function comeca() {
   if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; mic.setSensitivity(3.5); }).catch(() => {});
   ref = await sessao.requestReferenceSpace('local');
   const viewer = await sessao.requestReferenceSpace('viewer');
-  fonte = await sessao.requestHitTestSource({ space: viewer });
+  // Pede também «pontos» além de «superfícies»: o celular acha pontos da mesa bem antes de fechar a
+  // superfície inteira, então o teclado aparece mais cedo (ele é sempre posto deitado, de qualquer jeito).
+  try { fonte = await sessao.requestHitTestSource({ space: viewer, entityTypes: ['plane', 'point'] }); }
+  catch (_) { fonte = await sessao.requestHitTestSource({ space: viewer }); }
   $('start').hidden = true; $('sobre').hidden = false;
   sessao.addEventListener('end', () => {
     if (!grav.tem()) return location.reload();
