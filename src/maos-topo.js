@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181129';
+import { desenhaEsqueleto } from './plano.js?v=202612181145';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -14,7 +14,7 @@ export async function criaMaosTopo() {
   });
   let leitor, delegate = 'GPU';
   try { leitor = await cria('GPU'); } catch (_) { delegate = 'CPU'; leitor = await cria('CPU'); }
-  const tela = document.createElement('canvas'), masc = document.createElement('canvas');
+  const tela = document.createElement('canvas'), grande = document.createElement('canvas'), masc = document.createElement('canvas');
   let ult = 0, alfa = null;
   return {
     delegate,
@@ -26,6 +26,12 @@ export async function criaMaosTopo() {
         if (tela.width !== fonte.w || tela.height !== fonte.h) { tela.width = fonte.w; tela.height = fonte.h; }
         tela.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fonte.px.buffer, fonte.px.byteOffset, fonte.w * fonte.h * 4), fonte.w, fonte.h), 0, 0);
         img = tela;
+        if (fonte.amplia) {      // imagem pequena (faixa do teclado): dobra o tamanho e põe sobra lisa embaixo
+          if (grande.width !== fonte.w * 2 || grande.height !== fonte.h * 3) { grande.width = fonte.w * 2; grande.height = fonte.h * 3; }
+          const c = grande.getContext('2d'); c.imageSmoothingQuality = 'high';
+          c.fillStyle = '#808080'; c.fillRect(0, fonte.h * 2, fonte.w * 2, fonte.h); c.drawImage(tela, 0, 0, fonte.w * 2, fonte.h * 2);
+          img = grande;
+        }
       }
       const tt = Math.max(ult + 1, Math.round(t)); ult = tt;       // o leitor exige tempo sempre crescente
       const d = leitor.detectForVideo(img, tt), pontas = [], esq = [];
