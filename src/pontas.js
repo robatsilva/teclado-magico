@@ -66,27 +66,39 @@ export class Pontas {
       // Ponta com base (bx, by = meio da mão, do leitor de mãos): a altura do dedo é medida contra a
       // mão, assim a mão que desliza ou entra no teclado não conta como dedo descendo.
       const y = p.by != null ? p.y - p.by : p.y, bx = p.bx || 0, by = p.by || 0;
-      const vy = y - tr.y; tr.x = p.x; tr.y = y; tr.ay = p.y;
+      const vy = y - tr.y, antes = { x: tr.x, y: tr.y, ay: tr.ay }; tr.x = p.x; tr.y = y; tr.ay = p.y;
       tr.hist.push({ t, y, bx, by }); while (tr.hist.length && t - tr.hist[0].t > this.janela) tr.hist.shift();
-      tr.longo.push({ t, y }); while (tr.longo.length && t - tr.longo[0].t > 1600) tr.longo.shift();
+      tr.longo.push({ t, y, by }); while (tr.longo.length && t - tr.longo[0].t > 1600) tr.longo.shift();
       tr.parado = Math.abs(vy) <= this.quieto ? tr.parado + 1 : 0;
+      const vyAgora = vy;
       if (!tr.armado) {
         if (y > tr.repouso) tr.repouso = y;                                   // afundou mais: novo repouso
-        else if (y <= tr.repouso - this.levanta) { tr.armado = true; tr.hist = [{ t, y, bx, by }]; }   // levantou: vale de novo
+        else if (y <= tr.repouso - this.levanta || (this.subida > 0 && tr.parado >= 4)) { tr.armado = true; tr.hist = [{ t, y, bx, by }]; }   // levantou (ou sossegou): vale de novo   // levantou: vale de novo
         continue;
       }
       let alto = tr.hist[0]; for (const q of tr.hist) if (q.y < alto.y) alto = q;         // ponto mais levantado da janela
-      const desc = y - alto.y, andou = Math.abs(bx - alto.bx) + Math.abs(by - alto.by);
+      // Batida curta (ou leitura lenta): o fundo da batida dura uma imagem só e o dedo já volta.
+      // Aí vale o ponto de antes, que foi o mais fundo.
+      const voltou = vy <= -this.quieto && tr.vyAnt >= this.quieto && antes.y > alto.y, yb = voltou ? antes.y : y;
+      const desc = yb - alto.y, andou = Math.abs(bx - alto.bx) + Math.abs(by - alto.by);
       // Dedo vizinho mexe um pouco junto com o que bate (sobe pouco e afunda). Batida de verdade
       // sobe bastante antes: mede a subida contra onde o dedo repousava antes de levantar.
-      let subiu = Infinity;
-      if (this.subida > 0) { const ys = []; for (const q of tr.longo) if (q.t <= alto.t - 60 && q.t >= alto.t - 900) ys.push(q.y); ys.sort((m, n) => m - n); subiu = ys.length >= 3 ? ys[ys.length >> 1] - alto.y : Infinity; }   // repouso = mediana de antes
-      if (desc >= this.desce && subiu >= this.subida && andou <= this.firme && tr.parado >= 1 && tr.idade >= 3) {
-        // Outro dedo da mesma mão mexendo muito mais que este: este só foi arrastado junto, não bateu.
-        if (!this.arrastado(tr, desc, t)) saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 8) });
-        tr.armado = false; tr.repouso = y;
+      let subiu = Infinity, afundou = 0, firmeBase = false;
+      if (this.subida > 0) {
+        const ys = []; for (const q of tr.longo) if (q.t <= alto.t - 60 && q.t >= alto.t - 900) ys.push(q.y); ys.sort((m, n) => m - n);
+        const rep = ys.length >= 3 ? ys[ys.length >> 1] : null;                  // repouso = mediana de antes
+        subiu = rep == null ? Infinity : rep - alto.y;
+        // Só vale com a mão sossegada (base parada no último segundo) e dedo acompanhado há um tempo.
+        let b0 = Infinity, b1 = -Infinity; for (const q of tr.longo) if (q.t >= t - 900 && q.by != null) { if (q.by < b0) b0 = q.by; if (q.by > b1) b1 = q.by; }
+        firmeBase = ys.length >= 6 && b1 - b0 <= this.firme;
+        afundou = rep == null ? 0 : yb - rep;      // em superfície macia o dedo bate sem levantar: afunda abaixo do repouso
       }
-      tr.idade++;
+      if (desc >= this.desce && (subiu >= this.subida || (firmeBase && afundou > this.desce)) && andou <= this.firme && (tr.parado >= 1 || (voltou && firmeBase)) && tr.idade >= 3) {
+        // Outro dedo da mesma mão mexendo muito mais que este: este só foi arrastado junto, não bateu.
+        if (!this.arrastado(tr, desc, t)) saida.push({ x: voltou ? antes.x : p.x, y: voltou ? antes.ay : p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 8) });
+        tr.armado = false; tr.repouso = yb;
+      }
+      tr.idade++; tr.vyAnt = vyAgora;
     }
     this.trilhas = this.trilhas.filter((tr) => (tr.sumiu || 0) < 4);
     this.agora = t;

@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181253';
+import { desenhaEsqueleto } from './plano.js?v=202612181259';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -19,16 +19,17 @@ export async function criaMaosTopo() {
   const GUARDA = 'teclado-maos-leitor', outro = (x) => (x === 'GPU' ? 'CPU' : 'GPU');
   const pedido = new URLSearchParams(location.search).get('maos');
   let ativo = pedido === 'cpu' ? 'CPU' : pedido === 'gpu' ? 'GPU' : 'GPU';
-  try { if (!pedido && localStorage.getItem(GUARDA) === 'CPU') ativo = 'CPU'; } catch (_) {}
+  let lembrado = false;      // este aparelho já mostrou, noutra vez, qual leitor enxerga a mão
+  try { const g = localStorage.getItem(GUARDA); if (!pedido && (g === 'CPU' || g === 'GPU')) { ativo = g; lembrado = true; } } catch (_) {}
   const leitores = {};
   try { leitores[ativo] = await cria(ativo); } catch (_) { ativo = outro(ativo); leitores[ativo] = await cria(ativo); }
-  let confirmado = !!pedido, vazio = 0, criando = false, ultimaImg = null;
+  let confirmado = !!pedido || lembrado, vazio = 0, criando = false, ultimaImg = null;
   const troca = () => {
     const o = outro(ativo);
     if (leitores[o]) { ativo = o; return; }
     if (criando) return;
     criando = true;
-    cria(o).then((l) => { leitores[o] = l; ativo = o; vazio = 0; }).catch(() => { confirmado = true; }).finally(() => { criando = false; });
+    cria(o).then((l) => { leitores[o] = l; if (!confirmado) { ativo = o; vazio = 0; } }).catch(() => { confirmado = true; }).finally(() => { criando = false; });
   };
   const tela = document.createElement('canvas'), grande = document.createElement('canvas'), masc = document.createElement('canvas');
   let ult = 0, alfa = null;
