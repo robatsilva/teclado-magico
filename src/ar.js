@@ -1,12 +1,13 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181008';
-import { Synth } from './synth.js?v=202612181008';
-import { startMic } from './audio-in.js?v=202612181008';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181008';
-import { Gravador } from './ar-grava.js?v=202612181008';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181008';
-import { VERSAO } from './debug.js?v=202612181008';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181016';
+import { Synth } from './synth.js?v=202612181016';
+import { startMic } from './audio-in.js?v=202612181016';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181016';
+import { Gravador } from './ar-grava.js?v=202612181016';
+import { achaPontas, Pontas } from './pontas.js?v=202612181016';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181016';
+import { VERSAO } from './debug.js?v=202612181016';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -21,7 +22,7 @@ let ctx = null, synth = null;
 const apertadas = new Map();   // índice → até quando fica acesa
 
 // ---- Toque com o dedo: leitura da imagem da câmera no plano do teclado ----
-const mov = new Movimento(), gat = new Gatilho();
+const mov = new Movimento(), gat = new Gatilho(), pontas = new Pontas();
 let gr = grade(quant), liga = null, leitura = null;   // liga: XRWebGLBinding; leitura: programa + alvo
 let virada = false, viraDecidida = false, somaV = [0, 0], contV = 0, antV = [null, null];
 let poseAnt = null, toques = 0, semCamera = '', verLeitura = false, mic = null;
@@ -29,7 +30,7 @@ const pend = [], ultima = { som: -1e9, imagem: -1e9 };
 // Mão na frente das teclas: fundo da mesa vazia aprendido no plano do teclado.
 const fundo = new Fundo(), grav = new Gravador();
 let alfaMao = null, mascTex = null, temMao = false, quietoDesde = 0, cobertoDesde = 0;
-function limpaLeitura() { mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; poseAnt = null; antV = [null, null]; }
+function limpaLeitura() { pontas.limpa(); mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; poseAnt = null; antV = [null, null]; }
 function atualizaMao(px, t, parado, r) {
   const n = gr.w * gr.h;
   if (!alfaMao || alfaMao.length !== n) alfaMao = new Uint8Array(n);
@@ -192,6 +193,16 @@ function tocaDedo(t, via, forca, t0, t1) {
   ultima[via] = agora; toques++;
   viaAtual = via; toca(teclaEm(p.u, p.v, ts), forca); viaAtual = 'tela';
 }
+// Batida vista pela ponta do dedo (recorte da mão): toca a tecla onde a ponta parou.
+function tocaPonta(b) {
+  const agora = performance.now();
+  if (agora - ultima.som < 200) return;
+  let i = Math.min(gr.h - 1, Math.round(b.y) + 2) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) i = Math.round(b.y) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) return;
+  ultima.imagem = agora; toques++;
+  viaAtual = 'imagem'; toca(teclaEm(gr.mapa.u[i], gr.mapa.v[i], ts), 0.55 + 0.45 * b.forca); viaAtual = 'tela';
+}
 function resolveSom() {
   const agora = performance.now();
   while (pend.length) {
@@ -235,8 +246,11 @@ function leDedo(frame, pose) {
   const r = mov.poe(r0.g, t, gr.w, gr.mapa);
   atualizaMao(leitura.px, t, !rapido, r);
   // Celular andando depressa: a mão (que está acima da mesa) «escorrega» na imagem. Não vale toque.
-  if (rapido) { gat.limpa(); return; }
-  const ev = gat.passo(r, gr.mapa, gr.w);
+  if (rapido) { gat.limpa(); pontas.limpa(); return; }
+  // Com a mesa vazia aprendida, segue a ponta de cada dedo (mais certo). Sem ela, vale o movimento.
+  let ev = null;
+  if (temMao) { for (const b of pontas.passo(achaPontas(alfaMao, gr.w, gr.h, gr.mapa), t)) tocaPonta(b); }
+  else { pontas.limpa(); ev = gat.passo(r, gr.mapa, gr.w); }
   if (ev) tocaDedo(ev.t, 'imagem', Math.min(1, Math.max(0.45, 0.45 + ev.forca * 6)), ev.t - 140, ev.t + 10);
   resolveSom();
 }

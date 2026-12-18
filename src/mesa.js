@@ -1,14 +1,15 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181008';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181008';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181008';
-import { LeitorGL } from './leitor-gl.js?v=202612181008';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181008';
-import { Gravador } from './ar-grava.js?v=202612181008';
-import { Synth } from './synth.js?v=202612181008';
-import { startMic } from './audio-in.js?v=202612181008';
-import { VERSAO } from './debug.js?v=202612181008';
+import { teclas } from './ar-geo.js?v=202612181016';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181016';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181016';
+import { LeitorGL } from './leitor-gl.js?v=202612181016';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181016';
+import { Gravador } from './ar-grava.js?v=202612181016';
+import { achaPontas, Pontas } from './pontas.js?v=202612181016';
+import { Synth } from './synth.js?v=202612181016';
+import { startMic } from './audio-in.js?v=202612181016';
+import { VERSAO } from './debug.js?v=202612181016';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -19,6 +20,7 @@ const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); 
 let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
 let foraTecl = false, quadroNovo = false, temVFC = false;
 let matriz = null, toques = 0, verLeitura = false, ultimoQuadro = -1;
+const pontas = new Pontas();
 const mov = new Movimento(), gat = new Gatilho(), fundo = new Fundo(), grav = new Gravador();
 const apertadas = new Map(), pend = [], ultima = { som: -1e9, imagem: -1e9 };
 const notas = [];
@@ -27,7 +29,7 @@ let alfaMao = null, temMao = false, quietoDesde = 0, cobertoDesde = 0, viaAtual 
 $('versao').textContent = 'Versão ' + VERSAO.slice(4);
 const dica = (t) => { if ($('dica').textContent !== t) $('dica').textContent = t; };
 
-function limpaLeitura() { mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; }
+function limpaLeitura() { pontas.limpa(); mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; }
 function refaz() {
   ts = teclas(cfg.quant, cfg.quant === 22 ? 48 : 60); gr = grade(cfg.quant); apertadas.clear();
   if (!cfg.cantos) cfg.cantos = cantosPadrao(cfg.gira);
@@ -70,6 +72,16 @@ function tocaDedo(t, via, forca, t0, t1) {
   if (p.u == null) return;
   ultima[via] = agora; toques++;
   viaAtual = via; toca(teclaEm(p.u, p.v, ts), forca); viaAtual = 'tela';
+}
+// Batida vista pela ponta do dedo (recorte da mão): toca a tecla onde a ponta parou.
+function tocaPonta(b) {
+  const agora = performance.now();
+  if (agora - ultima.som < 200) return;
+  let i = Math.min(gr.h - 1, Math.round(b.y) + 2) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) i = Math.round(b.y) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) return;
+  ultima.imagem = agora; toques++;
+  viaAtual = 'imagem'; toca(teclaEm(gr.mapa.u[i], gr.mapa.v[i], ts), 0.55 + 0.45 * b.forca); viaAtual = 'tela';
 }
 function resolveSom() {
   const agora = performance.now();
@@ -120,7 +132,10 @@ function passo() {
       else {
         const r = mov.poe(r0.g, t, gr.w, gr.mapa);
         atualizaMao(r0.px, t, r);
-        const ev = gat.passo(r, gr.mapa, gr.w);
+        // Com a mesa vazia aprendida, segue a ponta de cada dedo (mais certo). Sem ela, vale o movimento.
+        let ev = null;
+        if (temMao) { for (const b of pontas.passo(achaPontas(alfaMao, gr.w, gr.h, gr.mapa), t)) tocaPonta(b); }
+        else { pontas.limpa(); ev = gat.passo(r, gr.mapa, gr.w); }
         if (ev) tocaDedo(ev.t, 'imagem', Math.min(1, Math.max(0.45, 0.45 + ev.forca * 6)), ev.t - 140, ev.t + 10);
       }
     }
