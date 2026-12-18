@@ -59,3 +59,20 @@ test('mão: todos os dedos assentando juntos não tocam', () => {
   const d = [-4, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -6, -4, -2, 0, 0, 0, 0];
   assert.equal(roda([...repouso(12), ...d.map((v) => maoEm([v, v * 1.2, v * 1.1, v]))]).length, 0);
 });
+
+import { Cutuca, separaApontando } from '../src/pontas.js';
+const aponta = (y, x = 140) => [{ id: 'Right8', x, y, bx: 150, by: 140 }, { id: 'Right12', x: 155, y: 150, bx: 150, by: 140 }, { id: 'Right16', x: 163, y: 152, bx: 150, by: 140 }, { id: 'Right20', x: 170, y: 155, bx: 150, by: 140 }];
+test('apontando: um dedo esticado e os outros dobrados', () => {
+  const j = separaApontando(aponta(90));
+  assert.deepEqual(j.apontando.map((p) => p.id), ['Right8']); assert.equal(j.resto.length, 0);
+  const m = separaApontando(maoEm([0, 0, 0, 0]));
+  assert.equal(m.apontando.length, 0); assert.equal(m.resto.length, 4);
+});
+test('cutucada: o dedo que aponta desce e para = uma nota; deslizar de lado não toca', () => {
+  const c = new Cutuca(), ys = [80, 80, 80, 80, 84, 90, 96, 97, 97, 97, 97]; let n = 0;
+  ys.forEach((y, k) => { n += c.passo(separaApontando(aponta(y)).apontando, k * 40).length; });
+  assert.equal(n, 1);
+  const d = new Cutuca(); let m = 0;
+  for (let k = 0; k < 14; k++) m += d.passo(separaApontando(aponta(80 + Math.min(8, k), 140 + 4 * k)).apontando, k * 40).length;
+  assert.equal(m, 0);
+});

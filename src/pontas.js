@@ -95,3 +95,61 @@ export class Pontas {
     return saida.length > 2 ? [] : saida;
   }
 }
+
+// Jeito de criança: um dedo esticado «apontando», os outros dobrados, e a mão inteira desce para
+// bater. Separa as pontas do leitor de mãos: { apontando: pontas esticadas de mãos nesse jeito,
+// resto: pontas das outras mãos }. Dobrado = ponta perto dos nós dos dedos; esticado = bem à frente.
+export function separaApontando(pontas, { dobrado = -3, esticado = -15 } = {}) {
+  const maos = new Map();
+  for (const p of pontas) { const m = String(p.id).replace(/\d+$/, ''); if (!maos.has(m)) maos.set(m, []); maos.get(m).push(p); }
+  const apontando = [], resto = [];
+  for (const l of maos.values()) {
+    const dedos = l.filter((p) => !/4$/.test(p.id) && p.by != null);
+    if (dedos.filter((p) => p.y - p.by > dobrado).length >= 2) apontando.push(...dedos.filter((p) => p.y - p.by < esticado));
+    else resto.push(...l);
+  }
+  return { apontando, resto };
+}
+
+// Batida do dedo que aponta: a ponta desce (na imagem «vista de cima») e para, sem escorregar de lado.
+export class Cutuca {
+  constructor({ desce = 7, levanta = 3, janela = 650, quieto = 1.5, lado = 0.8 } = {}) { Object.assign(this, { desce, levanta, janela, quieto, lado }); this.limpa(); }
+  limpa() { this.dedos = new Map(); }
+  // pontas: as esticadas deste quadro. Devolve as batidas: [{ x, y, forca }].
+  passo(pontas, t) {
+    const saida = [], vistos = new Set();
+    for (const p of pontas) {
+      vistos.add(p.id);
+      let d = this.dedos.get(p.id);
+      if (!d) { this.dedos.set(p.id, { hist: [{ t, x: p.x, y: p.y }], y: p.y, x: p.x, parado: 0, armado: true, repouso: p.y, idade: 0, sumiu: 0 }); continue; }
+      const vy = p.y - d.y; d.x = p.x; d.y = p.y; d.sumiu = 0; d.idade++;
+      d.hist.push({ t, x: p.x, y: p.y }); while (d.hist.length && t - d.hist[0].t > this.janela) d.hist.shift();
+      d.parado = Math.abs(vy) <= this.quieto ? d.parado + 1 : 0;
+      if (!d.armado) {
+        if (p.y > d.repouso) d.repouso = p.y;
+        else if (p.y <= d.repouso - this.levanta) { d.armado = true; d.hist = [{ t, x: p.x, y: p.y }]; }
+        continue;
+      }
+      let alto = d.hist[0]; for (const q of d.hist) if (q.y < alto.y) alto = q;
+      const desc = p.y - alto.y;
+      if (desc >= this.desce && d.parado >= 1 && d.idade >= 3 && Math.abs(p.x - alto.x) <= Math.max(6, this.lado * desc)) {
+        saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 6) });
+        d.armado = false; d.repouso = p.y;
+      }
+    }
+    for (const [id, d] of this.dedos) if (!vistos.has(id) && ++d.sumiu > 3) this.dedos.delete(id);
+    return saida;
+  }
+  // Som de batida: o dedo que aponta e mais desceu no meio segundo anterior (ou o único que há).
+  doSom(tSom, { antes = 520 } = {}) {
+    let melhor = null;
+    for (const d of this.dedos.values()) {
+      if (d.sumiu) continue;
+      let alto = d.y; for (const q of d.hist) if (q.t >= tSom - antes && q.y < alto) alto = q.y;
+      const desc = d.y - alto;
+      if (!melhor || desc > melhor.desc) melhor = { x: d.x, y: d.y, desc, d };
+    }
+    if (melhor) { melhor.d.armado = false; melhor.d.repouso = melhor.y; delete melhor.d; }
+    return melhor;
+  }
+}
