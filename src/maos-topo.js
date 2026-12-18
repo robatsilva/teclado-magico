@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181307';
+import { desenhaEsqueleto } from './plano.js?v=202612181404';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 

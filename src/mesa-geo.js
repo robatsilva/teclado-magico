@@ -1,5 +1,5 @@
 // Câmera parada (webcam): o teclado é preso à imagem por 4 cantos. Contas puras.
-import { LARG, COMP } from './ar-geo.js?v=202612181307';
+import { LARG, COMP } from './ar-geo.js?v=202612181404';
 
 // Homografia 3×3 (por linhas) que leva 4 pontos de origem aos 4 de destino.
 export function homografia(o, d) {
@@ -31,12 +31,21 @@ export function matrizDosCantos(c, n) {
   return new Float32Array([H[0], H[3], 0, H[6], 0, 0, -20, 0, H[1], H[4], 0, H[7], H[2], H[5], 0, H[8]]);
 }
 
+// Move o teclado inteiro (dx, dy em fração da imagem) ou muda o tamanho em volta do meio (f).
+export function mexeCantos(c, dx, dy, f = 1) {
+  const mx = (c.nl.x + c.nr.x + c.fr.x + c.fl.x) / 4, my = (c.nl.y + c.nr.y + c.fr.y + c.fl.y) / 4, o = {};
+  for (const k in c) o[k] = { x: mx + (c[k].x - mx) * f + dx, y: my + (c[k].y - my) * f + dy };
+  return o;
+}
+
 // Vira a tela 180° (a imagem e o teclado juntos).
 export function girada(m) { const o = Float32Array.from(m); for (const i of [0, 1, 4, 5, 8, 9, 12, 13]) o[i] = -o[i]; return o; }
 
 // Cantos padrão, já em fração da imagem. gira = a tela está virada 180°.
-export function cantosPadrao(gira) {
-  const d = { nl: { x: 0.2, y: 0.8 }, nr: { x: 0.8, y: 0.8 }, fr: { x: 0.74, y: 0.5 }, fl: { x: 0.26, y: 0.5 } };
+// aspecto = largura / altura da imagem (celular em pé dá imagem estreita: teclado mais largo e baixo).
+export function cantosPadrao(gira, aspecto = 16 / 9) {
+  const w = aspecto >= 1 ? 0.6 : 0.84, h = Math.min(0.5, w * aspecto / 3.5), y0 = 0.65 - h / 2, y1 = 0.65 + h / 2;
+  const d = { nl: { x: 0.5 - w / 2, y: y1 }, nr: { x: 0.5 + w / 2, y: y1 }, fr: { x: 0.5 + w * 0.4, y: y0 }, fl: { x: 0.5 - w * 0.4, y: y0 } };
   if (!gira) return d;
   const o = {}; for (const k in d) o[k] = { x: 1 - d[k].x, y: 1 - d[k].y };
   return o;

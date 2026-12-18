@@ -8,18 +8,18 @@
   <meta name="robots" content="noindex">
   <title>Teclado Mágico · câmera parada</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=202612181307">
-  <link rel="stylesheet" href="./mesa.css?v=202612181307">
+  <link rel="stylesheet" href="./style.css?v=202612181404">
+  <link rel="stylesheet" href="./mesa.css?v=202612181404">
 </head>
 <body>
   <main id="app">
     <section id="start" class="screen">
       <h1>Teclado na mesa, câmera parada</h1>
-      <p class="lede">Para webcam de computador (ou celular apoiado). A câmera fica parada olhando a mesa, você vê as mãos na tela e toca com as duas.</p>
+      <p class="lede">Para celular num tripé ou apoio (ou webcam de computador). A câmera fica parada olhando a mesa, você vê as mãos na tela e toca.</p>
       <ol class="steps">
-        <li>Aponte a câmera para a mesa, de cima ou meio de frente, e não mexa mais nela.</li>
-        <li>Arraste os 4 cantos até o teclado deitar na mesa, com teclas da largura de um dedo.</li>
-        <li>Tire as mãos um instante e depois toque: desça o dedo na tecla e pare.</li>
+        <li>Deixe o celular deitado e parado, com a câmera vendo a mesa de cima (inclinado, não rente à mesa). Suas mãos inteiras têm de caber na imagem.</li>
+        <li>Arraste o teclado para onde as mãos vão ficar e acerte o tamanho: cada tecla branca da largura de um dedo.</li>
+        <li>Toque em «Travar teclado» e toque as teclas: levante o dedo e bata.</li>
       </ol>
       <button id="startBtn" class="primary">Começar</button>
       <p id="startStatus" class="status" role="status"></p>
@@ -36,13 +36,19 @@
       </div>
       <p id="dica" role="status"></p>
       <div id="barra">
+        <button id="travar" class="primary">Travar teclado</button>
+        <button id="menor" aria-label="Teclado menor">Menor</button>
+        <button id="maior" aria-label="Teclado maior">Maior</button>
+        <button id="padrao" aria-label="Teclado no lugar padrão">↺</button>
+        <button id="ajustes" aria-label="Mais ajustes">⚙</button>
+      </div>
+      <div id="mais-ajustes" hidden>
         <select id="camera" aria-label="Câmera"></select>
         <button id="menos" aria-label="Menos teclas">−</button>
         <span id="quantas"></span>
         <button id="mais" aria-label="Mais teclas">+</button>
         <button id="girar">Virar imagem</button>
         <button id="cantos">Esconder cantos</button>
-        <button id="padrao" aria-label="Teclado no lugar padrão">↺</button>
         <label class="chave"><input type="checkbox" id="soImagem"> Sem som da batida</label>
         <label class="chave">Ouvir batida fraca <input type="range" id="sens" min="2" max="8" step="0.5"></label>
         <button id="gravar">⏺ Gravar teste</button>
@@ -50,6 +56,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./src/mesa.js?v=202612181307"></script>
+  <script type="module" src="./src/mesa.js?v=202612181404"></script>
 </body>
 </html>
