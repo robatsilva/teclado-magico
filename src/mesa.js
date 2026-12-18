@@ -1,14 +1,14 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612180943';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612180943';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612180943';
-import { LeitorGL } from './leitor-gl.js?v=202612180943';
-import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180943';
-import { Gravador } from './ar-grava.js?v=202612180943';
-import { Synth } from './synth.js?v=202612180943';
-import { startMic } from './audio-in.js?v=202612180943';
-import { VERSAO } from './debug.js?v=202612180943';
+import { teclas } from './ar-geo.js?v=202612180957';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612180957';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612180957';
+import { LeitorGL } from './leitor-gl.js?v=202612180957';
+import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180957';
+import { Gravador } from './ar-grava.js?v=202612180957';
+import { Synth } from './synth.js?v=202612180957';
+import { startMic } from './audio-in.js?v=202612180957';
+import { VERSAO } from './debug.js?v=202612180957';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -17,6 +17,7 @@ const cfg = { quant: 15, gira: false, cantos: null, soImagem: false, camera: '',
 const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); } catch (_) {} };
 
 let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
+let foraTecl = false, quadroNovo = false, temVFC = false;
 let matriz = null, toques = 0, verLeitura = false, ultimoQuadro = -1;
 const mov = new Movimento(), gat = new Gatilho(), fundo = new Fundo(), grav = new Gravador();
 const apertadas = new Map(), pend = [], ultima = { som: -1e9, imagem: -1e9 };
@@ -80,7 +81,7 @@ function resolveSom() {
 }
 function ouviu(o) {
   if (cfg.soImagem || (synth && synth.isSelf(o.t, 60))) return;
-  pend.push({ ...o, received: performance.now() }); resolveSom();
+  grav.som(o.t); pend.push({ ...o, received: performance.now() }); resolveSom();
 }
 
 function atualizaMao(px, t, r) {
@@ -102,7 +103,9 @@ function atualizaMao(px, t, r) {
 function passo() {
   requestAnimationFrame(passo);
   if (!video || video.readyState < 2 || !video.videoWidth) return;
-  const t = performance.now(), novo = video.currentTime !== ultimoQuadro;
+  // Só lê quando a câmera entrega um quadro novo (a tela redesenha mais vezes que a câmera filma).
+  const t = performance.now(), novo = temVFC ? quadroNovo : video.currentTime !== ultimoQuadro;
+  quadroNovo = false;
   if (novo) {
     ultimoQuadro = video.currentTime;
     G.sobeVideo(video);
@@ -110,7 +113,8 @@ function passo() {
       const r0 = G.le(matriz, gr);
       grav.quadro(r0.g, gr.w, gr.h, t, false, r0.fora);
       if (grav.n && !grav.ativo && !salvando) salvaGravacao();
-      if (r0.fora > 0.15) { mov.limpa(); gat.limpa(); temMao = false; }
+      foraTecl = r0.fora > 0.5;
+      if (foraTecl) { mov.limpa(); gat.limpa(); temMao = false; }
       else {
         const r = mov.poe(r0.g, t, gr.w, gr.mapa);
         atualizaMao(r0.px, t, r);
@@ -124,7 +128,7 @@ function passo() {
   G.fundo(cfg.gira);
   if (matriz) G.teclado(cfg.gira ? girada(matriz) : matriz, ts, set, temMao ? 0.92 : 0.6, gr, temMao);
   if (verLeitura) G.miniatura();
-  dica(`${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Toques: ${toques}${fundo.ref ? '' : ' · tire as mãos do teclado um instante'}${mic || cfg.soImagem ? '' : ' · sem microfone'}`);
+  dica(foraTecl ? 'Mais da metade do teclado está fora da imagem: arraste os cantos para dentro.' : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Toques: ${toques}${fundo.ref ? '' : ' · tire as mãos do teclado um instante'}${mic || cfg.soImagem ? '' : ' · sem microfone'}`);
 }
 
 let salvando = false;
@@ -145,6 +149,7 @@ async function abreCamera() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: v }); }
   catch (e) { if (!cfg.camera) throw e; cfg.camera = ''; delete v.deviceId; stream = await navigator.mediaDevices.getUserMedia({ video: v }); }
   video.srcObject = stream; await video.play();
+  if (video.requestVideoFrameCallback && !temVFC) { temVFC = true; const marca = () => { quadroNovo = true; video.requestVideoFrameCallback(marca); }; video.requestVideoFrameCallback(marca); }
   const cv = $('tela'); cv.width = video.videoWidth; cv.height = video.videoHeight;
   $('palco').style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
   limpaLeitura();

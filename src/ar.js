@@ -1,12 +1,12 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180943';
-import { Synth } from './synth.js?v=202612180943';
-import { startMic } from './audio-in.js?v=202612180943';
-import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180943';
-import { Gravador } from './ar-grava.js?v=202612180943';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180943';
-import { VERSAO } from './debug.js?v=202612180943';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180957';
+import { Synth } from './synth.js?v=202612180957';
+import { startMic } from './audio-in.js?v=202612180957';
+import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180957';
+import { Gravador } from './ar-grava.js?v=202612180957';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180957';
+import { VERSAO } from './debug.js?v=202612180957';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -163,12 +163,12 @@ function le(camTex, pvm, vira) {
   gl.bindBuffer(gl.ARRAY_BUFFER, L.quad); gl.enableVertexAttribArray(L.l.q); gl.vertexAttribPointer(L.l.q, 2, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
   gl.readPixels(0, 0, L.w, L.h, gl.RGBA, gl.UNSIGNED_BYTE, L.px);
-  const px = L.px, g = new Uint8Array(L.w * L.h); let fora = 0;
+  const px = L.px, g = new Uint8Array(L.w * L.h), mv = gr.mapa.v; let fora = 0, tot = 0;
   for (let i = 0, j = 0; i < g.length; i++, j += 4) {
     g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
-    if (!px[j + 3] && gr.mapa.u[i] === gr.mapa.u[i]) fora++;
+    if (mv[i] >= 0 && mv[i] <= 1) { tot++; if (!px[j + 3]) fora++; }
   }
-  return { g, fora: fora / gr.mapa.dentro };
+  return { g, fora: fora / Math.max(1, tot) };
 }
 function mostraLeitura(vp) {
   const L = leitura; gl.viewport(vp.x, vp.y, vp.width, vp.height);
@@ -201,7 +201,7 @@ function resolveSom() {
 }
 function ouviu(o) {
   if (!fixado() || (synth && synth.isSelf(o.t, 60))) return;
-  pend.push({ ...o, received: performance.now() }); resolveSom();
+  grav.som(o.t); pend.push({ ...o, received: performance.now() }); resolveSom();
 }
 
 // Um quadro de leitura: chamado quando o teclado está fixado e a câmera está liberada.
@@ -229,7 +229,7 @@ function leDedo(frame, pose) {
   const r0 = le(camTex, pvm, virada);
   const rapido = mexeu.d / dt > 0.00012 || mexeu.ang / dt > 0.0004;
   grav.quadro(r0.g, gr.w, gr.h, t, rapido, r0.fora);
-  if (r0.fora > 0.15) { mov.limpa(); gat.limpa(); temMao = false; semCamera = 'mostre o teclado inteiro'; return; }
+  if (r0.fora > 0.6) { mov.limpa(); gat.limpa(); temMao = false; semCamera = 'mais da metade do teclado está fora da imagem'; return; }
   const r = mov.poe(r0.g, t, gr.w, gr.mapa);
   atualizaMao(leitura.px, t, !rapido, r);
   // Celular andando depressa: a mão (que está acima da mesa) «escorrega» na imagem. Não vale toque.

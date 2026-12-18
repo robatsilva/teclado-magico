@@ -1,6 +1,6 @@
 // Desenho e leitura em WebGL, comuns à webcam parada: teclado por cima da imagem, imagem da
 // câmera «desentortada» para o plano do teclado e recorte da mão.
-import { malha } from './ar-geo.js?v=202612180943';
+import { malha } from './ar-geo.js?v=202612180957';
 
 export class LeitorGL {
   constructor(canvas, opcoes = {}) {
@@ -62,12 +62,12 @@ export class LeitorGL {
     this.quadro(L);
     gl.readPixels(0, 0, gr.w, gr.h, gl.RGBA, gl.UNSIGNED_BYTE, this.px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const px = this.px, g = new Uint8Array(gr.w * gr.h); let fora = 0;
+    const px = this.px, g = new Uint8Array(gr.w * gr.h), mv = gr.mapa.v; let fora = 0, tot = 0;
     for (let i = 0, j = 0; i < g.length; i++, j += 4) {
       g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
-      if (!px[j + 3] && gr.mapa.u[i] === gr.mapa.u[i]) fora++;
+      if (mv[i] >= 0 && mv[i] <= 1) { tot++; if (!px[j + 3]) fora++; }
     }
-    return { g, px, fora: fora / gr.mapa.dentro };
+    return { g, px, fora: fora / Math.max(1, tot) };
   }
   // Fundo: o vídeo na tela inteira (gira = virado 180°).
   fundo(gira) {

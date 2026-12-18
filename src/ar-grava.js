@@ -5,7 +5,7 @@ export const COLS = 20, MAX_S = 15;
 
 export class Gravador {
   constructor() { this.ativo = false; this.q = []; this.meta = null; this.n = 0; }
-  comeca(meta) { this.ativo = true; this.q = []; this.n = 0; this.meta = { ...meta, t: [], rapido: [], fora: [], notas: [] }; this.ini = performance.now(); }
+  comeca(meta) { this.ativo = true; this.q = []; this.n = 0; this.meta = { ...meta, t: [], rapido: [], fora: [], notas: [], sons: [] }; this.ini = performance.now(); }
   para() { this.ativo = false; }
   tem() { return this.n > 0; }
   resta() { return Math.max(0, Math.ceil(MAX_S - (performance.now() - this.ini) / 1000)); }
@@ -18,6 +18,7 @@ export class Gravador {
     if (t - this.ini > MAX_S * 1000) this.para();
   }
   nota(n) { if (this.ativo) this.meta.notas.push(n); }
+  som(t) { if (this.ativo) this.meta.sons.push(Math.round(t)); }
   // Monta os pontos (um byte por ponto) da imagem final. Separado para dar para testar.
   monta() {
     const { w, h } = this.meta, n = this.n, lin = Math.ceil(n / COLS), W = COLS * w;
