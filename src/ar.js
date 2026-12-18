@@ -1,11 +1,12 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180850';
-import { Synth } from './synth.js?v=202612180850';
-import { startMic } from './audio-in.js?v=202612180850';
-import { Movimento, Gatilho } from './simples.js?v=202612180850';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180850';
-import { VERSAO } from './debug.js?v=202612180850';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180932';
+import { Synth } from './synth.js?v=202612180932';
+import { startMic } from './audio-in.js?v=202612180932';
+import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180932';
+import { Gravador } from './ar-grava.js?v=202612180932';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180932';
+import { VERSAO } from './debug.js?v=202612180932';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -25,6 +26,31 @@ let gr = grade(quant), liga = null, leitura = null;   // liga: XRWebGLBinding; l
 let virada = false, viraDecidida = false, somaV = [0, 0], contV = 0, antV = [null, null];
 let poseAnt = null, toques = 0, semCamera = '', verLeitura = false, mic = null;
 const pend = [], ultima = { som: -1e9, imagem: -1e9 };
+// Mão na frente das teclas: fundo da mesa vazia aprendido no plano do teclado.
+const fundo = new Fundo(), grav = new Gravador();
+let alfaMao = null, mascTex = null, temMao = false, quietoDesde = 0, cobertoDesde = 0;
+function limpaLeitura() { mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; poseAnt = null; antV = [null, null]; }
+function atualizaMao(px, t, parado, r) {
+  const n = gr.w * gr.h;
+  if (!alfaMao || alfaMao.length !== n) alfaMao = new Uint8Array(n);
+  if (!fundo.ref) {
+    // Aprende a mesa vazia quando nada se mexe há 0,7 s (logo depois de fixar).
+    let mexe = 0; if (r) for (let i = 0; i < r.res.length; i += 3) if (r.res[i]) mexe++;
+    quietoDesde = parado && r && mexe < 4 ? quietoDesde || t : 0;
+    if (quietoDesde && t - quietoDesde > 700) fundo.captura(px);
+    temMao = false; return;
+  }
+  const cob = fundo.frente(px, alfaMao, gr.mapa, gr.w);
+  for (let i = 0, j = 3; i < n; i++, j += 4) if (!px[j]) alfaMao[i] = 0;      // fora da imagem da câmera
+  cobertoDesde = cob > 0.6 ? cobertoDesde || t : 0;
+  if (cobertoDesde && t - cobertoDesde > 1500) { fundo.limpa(); temMao = false; quietoDesde = 0; return; }   // luz mudou: aprende de novo
+  if (!mascTex) { mascTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, mascTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+  gl.bindTexture(gl.TEXTURE_2D, mascTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gr.w, gr.h, 0, gl.ALPHA, gl.UNSIGNED_BYTE, alfaMao);
+  temMao = cob <= 0.6;
+}
 
 $('versao').textContent = 'Versão ' + VERSAO.slice(4);
 const dica = (t) => { if ($('dica').textContent !== t) $('dica').textContent = t; };
@@ -32,16 +58,30 @@ const baseMidi = () => (quant === 22 ? 48 : 60);
 function mudaQuant(d) {
   quant = QUANT[Math.max(0, Math.min(QUANT.length - 1, QUANT.indexOf(quant) + d))];
   ts = teclas(quant, baseMidi()); apertadas.clear();
-  gr = grade(quant); mov.limpa(); gat.limpa(); antV = [null, null];
+  gr = grade(quant); limpaLeitura();
   $('quantas').textContent = quant + ' teclas';
 }
 mudaQuant(0);
 $('menos').addEventListener('click', () => mudaQuant(-1));
 $('mais').addEventListener('click', () => mudaQuant(1));
 $('fixar').addEventListener('click', () => {
-  mov.limpa(); gat.limpa(); poseAnt = null;
+  limpaLeitura();
   if (modelo || ancora) { modelo = null; rel = null; if (ancora) { try { ancora.delete(); } catch (_) {} ancora = null; } $('fixar').textContent = 'Fixar aqui'; }
   else querFixar = true;
+});
+$('gravar').addEventListener('click', () => { if (grav.ativo) grav.para(); else grav.comeca({ versao: VERSAO, quant, virada, ua: navigator.userAgent }); $('gravar').textContent = grav.ativo ? '⏹' : '⏺'; });
+$('recomecar').addEventListener('click', () => {
+  limpaLeitura(); modelo = null; rel = null; previa = null; ultimoToque = null; querFixar = false; toques = 0;
+  if (ancora) { try { ancora.delete(); } catch (_) {} ancora = null; }
+  $('fixar').textContent = 'Fixar aqui';
+});
+$('salvar').addEventListener('click', async () => {
+  const st = $('startStatus');
+  try {
+    const arq = await grav.arquivo();
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq], title: 'Gravação do teclado' });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = arq.name; a.click(); st.textContent = 'Arquivo salvo em Downloads: ' + arq.name; }
+  } catch (e) { st.textContent = 'Não consegui enviar: ' + e.message; }
 });
 $('ver').addEventListener('click', () => { verLeitura = !verLeitura; });
 $('sair').addEventListener('click', () => { if (sessao) sessao.end(); else location.reload(); });
@@ -52,11 +92,11 @@ function preparaGL(canvas, opcoes) {
   gl = canvas.getContext('webgl', { alpha: true, antialias: true, ...opcoes });
   const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p; attribute vec4 c; uniform mat4 m; varying vec4 v; void main(){ v = c; gl_Position = m * vec4(p, 1.0); }'));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec4 v; uniform float a; void main(){ gl_FragColor = vec4(v.rgb * v.a * a, v.a * a); }'));
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p; attribute vec4 c; uniform mat4 m; uniform vec4 ret; varying vec4 v; varying vec2 k; void main(){ v = c; k = vec2((p.x - ret.x) / (ret.z - ret.x), (p.z - ret.y) / (ret.w - ret.y)); gl_Position = m * vec4(p, 1.0); }'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec4 v; varying vec2 k; uniform float a; uniform float usa; uniform sampler2D masc; void main(){ float f = v.a * a; if (usa > 0.5) f *= 1.0 - texture2D(masc, k).a; gl_FragColor = vec4(v.rgb * f, f); }'));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  loc = { p: gl.getAttribLocation(prog, 'p'), c: gl.getAttribLocation(prog, 'c'), m: gl.getUniformLocation(prog, 'm'), a: gl.getUniformLocation(prog, 'a') };
+  loc = { ret: gl.getUniformLocation(prog, 'ret'), usa: gl.getUniformLocation(prog, 'usa'), masc: gl.getUniformLocation(prog, 'masc'), p: gl.getAttribLocation(prog, 'p'), c: gl.getAttribLocation(prog, 'c'), m: gl.getUniformLocation(prog, 'm'), a: gl.getUniformLocation(prog, 'a') };
   bufP = gl.createBuffer(); bufC = gl.createBuffer();
 }
 
@@ -74,6 +114,10 @@ function desenha(pv, mod, alfa) {
   gl.enableVertexAttribArray(loc.c); gl.vertexAttribPointer(loc.c, 4, gl.FLOAT, false, 0, 0);
   gl.uniformMatrix4fv(loc.m, false, mult(pv, mod));
   gl.uniform1f(loc.a, alfa);
+  // Onde a mão está (máscara no plano do teclado), o teclado não é desenhado: a mão fica na frente.
+  const usa = !!(temMao && mascTex);
+  gl.uniform1f(loc.usa, usa ? 1 : 0); gl.uniform4f(loc.ret, gr.x0, gr.z0, gr.x1, gr.z1);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, usa ? mascTex : null); gl.uniform1i(loc.masc, 0);
   gl.drawArrays(gl.TRIANGLES, 0, g.n);
 }
 
@@ -81,7 +125,9 @@ function toca(i, forca = 0.8) {
   if (i < 0) return;
   apertadas.set(i, performance.now() + 220);
   if (synth) synth.play(ts[i].midi, forca);
+  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, via: viaAtual });
 }
+let viaAtual = 'tela';
 
 // Prepara o desenho que «desentorta» a imagem da câmera para o plano do teclado.
 function preparaLeitura() {
@@ -142,7 +188,7 @@ function tocaDedo(t, via, forca, t0, t1) {
   const p = pontaDoToque(mov.energia(t0, t1), gr.mapa);
   if (p.u == null) return;
   ultima[via] = agora; toques++;
-  toca(teclaEm(p.u, p.v, ts), forca);
+  viaAtual = via; toca(teclaEm(p.u, p.v, ts), forca); viaAtual = 'tela';
 }
 function resolveSom() {
   const agora = performance.now();
@@ -181,10 +227,13 @@ function leDedo(frame, pose) {
     }
   }
   const r0 = le(camTex, pvm, virada);
-  if (r0.fora > 0.15) { mov.limpa(); gat.limpa(); semCamera = 'mostre o teclado inteiro'; return; }
+  const rapido = mexeu.d / dt > 0.00012 || mexeu.ang / dt > 0.0004;
+  grav.quadro(r0.g, gr.w, gr.h, t, rapido, r0.fora);
+  if (r0.fora > 0.15) { mov.limpa(); gat.limpa(); temMao = false; semCamera = 'mostre o teclado inteiro'; return; }
   const r = mov.poe(r0.g, t, gr.w, gr.mapa);
+  atualizaMao(leitura.px, t, !rapido, r);
   // Celular andando depressa: a mão (que está acima da mesa) «escorrega» na imagem. Não vale toque.
-  if (mexeu.d / dt > 0.00012 || mexeu.ang / dt > 0.0004) { gat.limpa(); return; }
+  if (rapido) { gat.limpa(); return; }
   const ev = gat.passo(r, gr.mapa, gr.w);
   if (ev) tocaDedo(ev.t, 'imagem', Math.min(1, Math.max(0.45, 0.45 + ev.forca * 6)), ev.t - 140, ev.t + 10);
   resolveSom();
@@ -213,7 +262,11 @@ async function comeca() {
   const viewer = await sessao.requestReferenceSpace('viewer');
   fonte = await sessao.requestHitTestSource({ space: viewer });
   $('start').hidden = true; $('sobre').hidden = false;
-  sessao.addEventListener('end', () => location.reload());
+  sessao.addEventListener('end', () => {
+    if (!grav.tem()) return location.reload();
+    sessao = null; $('sobre').hidden = true; $('start').hidden = false; $('salvar').hidden = false; $('startBtn').hidden = true;
+    $('startStatus').textContent = 'Gravação pronta (' + grav.n + ' imagens). Toque em «Enviar gravação».';
+  });
   sessao.addEventListener('selectstart', (e) => {
     const mod = atual; if (!mod || !fixado()) return;
     const pose = e.frame.getPose(e.inputSource.targetRaySpace, ref); if (!pose) return;
@@ -238,7 +291,7 @@ function quadro(t, frame) {
     const hits = frame.getHitTestResults(fonte), hp = hits.length ? hits[0].getPose(ref) : null;
     if (hp) {
       const m = hp.transform.matrix, c = pose.transform.position;
-      previa = assenta([m[12], m[13], m[14]], [m[4], m[5], m[6]], [c.x, c.y, c.z]);
+      previa = assenta([m[12], m[13], m[14]], [0, 1, 0], [c.x, c.y, c.z]);   // sempre deitado, nivelado: mesa é plana
       ultimoToque = { hit: hits[0], m };
       dica('Teclado no lugar? Toque em «Fixar aqui».');
     } else if (!previa) dica('Aponte para a mesa e mexa o celular devagar.');
@@ -255,17 +308,17 @@ function quadro(t, frame) {
   } else {
     if (ancora && rel) {
       const ap = frame.getPose(ancora.anchorSpace, ref);
-      if (ap) modelo = mult(ap.transform.matrix, rel);
+      if (ap) { const k = mult(ap.transform.matrix, rel); modelo = assenta([k[12], k[13], k[14]], [0, 1, 0], [k[12] + k[8], k[13], k[14] + k[10]]); }
     }
     atual = modelo;
     dica(semCamera ? 'Fixado, mas não leio o dedo: ' + semCamera + '. (Tocar na tela funciona.)'
-      : `Fixado. Bata o dedo na tecla, na mesa. Toques: ${toques}${viraDecidida ? (virada ? ' · B' : ' · A') : ' · ajustando'}${mic ? '' : ' · sem microfone'}`);
+      : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Bata o dedo na tecla. Toques: ${toques}${fundo.ref ? '' : ' · tire a mão um instante'}${viraDecidida ? (virada ? ' · B' : ' · A') : ' · ajustando'}${mic ? '' : ' · sem microfone'}`);
   }
   if (!atual) return;
   for (const v of pose.views) {
     const vp = camada.getViewport(v);
     gl.viewport(vp.x, vp.y, vp.width, vp.height);
-    desenha(mult(v.projectionMatrix, v.transform.inverse.matrix), atual, fixado() ? 0.62 : 0.5);
+    desenha(mult(v.projectionMatrix, v.transform.inverse.matrix), atual, !fixado() ? 0.5 : temMao ? 0.92 : 0.62);
     if (verLeitura && fixado() && leitura && leitura.tex && !semCamera) mostraLeitura(vp);
   }
 }
@@ -286,6 +339,13 @@ function demo() {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.42, 0.35, 0.28, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const pv = mult(proj, olha(cam, [0, 0, 0]));
+    if (new URLSearchParams(location.search).get('demo') === 'mao') {   // confere o recorte: um «dedo» falso entrando
+      const px = new Uint8Array(gr.w * gr.h * 4).fill(255);
+      if (!fundo.ref) fundo.captura(px.map((v, i) => (i % 4 === 3 ? 255 : 120)));
+      for (let y = 60; y < gr.h; y++) for (let x = 110; x < 122; x++) px.set([220, 170, 140, 255], (y * gr.w + x) * 4);
+      for (let i = 0; i < px.length; i += 4) if (px[i] === 255) px.set([120, 120, 120, 255], i);
+      atualizaMao(px, t, true, null);
+    }
     desenha(pv, mod, 1);
     // Confere a leitura: a própria tela faz o papel de imagem da câmera.
     if (!leitura) { preparaLeitura(); demoTex = gl.createTexture(); }

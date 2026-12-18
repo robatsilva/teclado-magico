@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111318">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self'">
   <meta name="robots" content="noindex">
   <title>Teclado Mágico · preso na mesa</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=202612180850">
-  <link rel="stylesheet" href="./ar.css?v=202612180850">
+  <link rel="stylesheet" href="./style.css?v=202612180932">
+  <link rel="stylesheet" href="./ar.css?v=202612180932">
 </head>
 <body>
   <main id="app">
@@ -22,6 +22,8 @@
         <li>Bata o dedo na tecla, na mesa: a nota sai pelo movimento do dedo. Segure o celular parado enquanto toca.</li>
       </ol>
       <button id="startBtn" class="primary">Começar</button>
+      <button id="salvar" class="primary" hidden>Enviar gravação</button>
+      <p class="small"><a id="denovo" href="./ar.html">Abrir o teclado de novo</a></p>
       <p id="startStatus" class="status" role="status"></p>
       <p class="small"><a href="./">Voltar ao teclado na tela</a> · A imagem fica só neste aparelho. <span id="versao"></span></p>
     </section>
@@ -33,11 +35,13 @@
         <span id="quantas"></span>
         <button id="mais" aria-label="Mais teclas">+</button>
         <button id="fixar" class="primary">Fixar aqui</button>
+        <button id="recomecar" aria-label="Recomeçar do zero">↺</button>
+        <button id="gravar" aria-label="Gravar o teste">⏺</button>
         <button id="ver" aria-label="Mostrar o que a câmera lê">◫</button>
         <button id="sair">Sair</button>
       </div>
     </div>
   </main>
-  <script type="module" src="./src/ar.js?v=202612180850"></script>
+  <script type="module" src="./src/ar.js?v=202612180932"></script>
 </body>
 </html>
