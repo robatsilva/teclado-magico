@@ -1,7 +1,7 @@
 // Desenho e leitura em WebGL, comuns à webcam parada: teclado por cima da imagem, imagem da
 // câmera «desentortada» para o plano do teclado e recorte da mão.
-import { malha } from './ar-geo.js?v=202612181038';
-import { Rotulos } from './rotulos-gl.js?v=202612181038';
+import { malha } from './ar-geo.js?v=202612181046';
+import { Rotulos } from './rotulos-gl.js?v=202612181046';
 
 export class LeitorGL {
   constructor(canvas, opcoes = {}) {

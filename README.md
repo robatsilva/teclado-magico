@@ -67,3 +67,12 @@ do teclado, dedo que desce e para, som da batida, mão recortada na frente das t
 arquivo de gravação de teste. Ensaio no computador com mãos de foto: toda batida vira nota; a
 tecla certa em 24 de 40, com os erros na tecla vizinha (as teclas do ensaio são bem maiores que
 os dedos, então serve só para conferir que tudo liga). Falta teste com webcam de verdade.
+
+## Leitor de mãos na vista de cima (desde 18/12/2026)
+
+Em `ar.html` e `mesa.html` o toque agora usa, nesta ordem: (1) leitor de mãos do Google sobre a
+imagem do teclado vista de cima, que dá a ponta de cada dedo com nome e não depende da cor da mesa;
+(2) sem mão à vista, pontas pelo recorte da mão contra a mesa vazia; (3) sem mesa aprendida,
+movimento. Toca o dedo que levanta, desce e para (`pontas.js`); o som da batida diz quando.
+Medido em gravação real do celular (mesa cor de pele, mão inteira à vista): tocado Dó2 Ré2 Mi2 Fá2,
+lido Dó2 Ré2 Mi2 Fá2 e mais um Fá2 no fim. Com só as pontas dos dedos na imagem o leitor não acha a mão.

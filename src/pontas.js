@@ -24,7 +24,7 @@ export function achaPontas(alfa, w, h, mapa, { lado = 5, salto = 3 } = {}) {
 
 // (ver Pontas.doSom) O microfone diz QUANDO; aqui se escolhe QUAL dedo, mesmo com batida pequena.
 export class Pontas {
-  constructor({ levanta = 2.5, desce = 3, janela = 650, perto = 12 } = {}) { Object.assign(this, { levanta, desce, janela, perto }); this.limpa(); }
+  constructor({ levanta = 2.5, desce = 3, janela = 650, perto = 12, quieto = 0.75, subida = 0 } = {}) { Object.assign(this, { levanta, desce, janela, perto, quieto, subida }); this.limpa(); }
   limpa() { this.trilhas = []; this.agora = 0; }
   // O som de uma batida chegou (tSom, já no relógio da imagem). O dedo que bateu é o que mais
   // desceu no meio segundo anterior. Devolve { x, y, desc } ou null se nenhum desceu.
@@ -46,12 +46,14 @@ export class Pontas {
     const livres = pontas.map((p) => ({ ...p })), saida = [];
     for (const tr of this.trilhas) {
       let m = -1, dm = this.perto;
-      livres.forEach((p, i) => { if (p.usada) return; const d = Math.abs(p.x - tr.x) + 0.3 * Math.abs(p.y - tr.y); if (d < dm) { dm = d; m = i; } });
+      // Ponta com nome (id = mão+dedo, do leitor de mãos) casa pelo nome; sem nome, pela mais próxima.
+      livres.forEach((p, i) => { if (p.usada) return; if (tr.id != null || p.id != null) { if (tr.id === p.id) m = i; return; } const d = Math.abs(p.x - tr.x) + 0.3 * Math.abs(p.y - tr.y); if (d < dm) { dm = d; m = i; } });
       if (m < 0) { tr.sumiu = (tr.sumiu || 0) + 1; continue; }
       const p = livres[m]; p.usada = true; tr.sumiu = 0;
       const vy = p.y - tr.y; tr.x = p.x; tr.y = p.y;
       tr.hist.push({ t, y: p.y }); while (tr.hist.length && t - tr.hist[0].t > this.janela) tr.hist.shift();
-      tr.parado = Math.abs(vy) <= 0.75 ? tr.parado + 1 : 0;
+      tr.longo.push({ t, y: p.y }); while (tr.longo.length && t - tr.longo[0].t > 1600) tr.longo.shift();
+      tr.parado = Math.abs(vy) <= this.quieto ? tr.parado + 1 : 0;
       if (!tr.armado) {
         if (p.y > tr.repouso) tr.repouso = p.y;                                   // afundou mais: novo repouso
         else if (p.y <= tr.repouso - this.levanta) { tr.armado = true; tr.hist = [{ t, y: p.y }]; }   // levantou: vale de novo
@@ -59,7 +61,11 @@ export class Pontas {
       }
       let alto = tr.hist[0]; for (const q of tr.hist) if (q.y < alto.y) alto = q;         // ponto mais levantado da janela
       const desc = p.y - alto.y;
-      if (desc >= this.desce && tr.parado >= 1 && tr.idade >= 3) {
+      // Dedo vizinho mexe um pouco junto com o que bate (sobe pouco e afunda). Batida de verdade
+      // sobe bastante antes: mede a subida contra onde o dedo repousava antes de levantar.
+      let subiu = Infinity;
+      if (this.subida > 0) { const ys = []; for (const q of tr.longo) if (q.t <= alto.t - 60 && q.t >= alto.t - 900) ys.push(q.y); ys.sort((m, n) => m - n); subiu = ys.length >= 3 ? ys[ys.length >> 1] - alto.y : Infinity; }   // repouso = mediana de antes
+      if (desc >= this.desce && subiu >= this.subida && tr.parado >= 1 && tr.idade >= 3) {
         saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 8) });
         tr.armado = false; tr.repouso = p.y;
       }
@@ -67,7 +73,7 @@ export class Pontas {
     }
     this.trilhas = this.trilhas.filter((tr) => (tr.sumiu || 0) < 4);
     this.agora = t;
-    for (const p of livres) if (!p.usada) this.trilhas.push({ x: p.x, y: p.y, hist: [{ t, y: p.y }], parado: 0, armado: true, repouso: p.y, idade: 0 });
+    for (const p of livres) if (!p.usada) this.trilhas.push({ id: p.id, x: p.x, y: p.y, longo: [{ t, y: p.y }], hist: [{ t, y: p.y }], parado: 0, armado: true, repouso: p.y, idade: 0 });
     // Muitos dedos «batendo» no mesmo quadro = a mão inteira andou, não é batida.
     return saida.length > 2 ? [] : saida;
   }
