@@ -1,13 +1,13 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181016';
-import { Synth } from './synth.js?v=202612181016';
-import { startMic } from './audio-in.js?v=202612181016';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181016';
-import { Gravador } from './ar-grava.js?v=202612181016';
-import { achaPontas, Pontas } from './pontas.js?v=202612181016';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181016';
-import { VERSAO } from './debug.js?v=202612181016';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181026';
+import { Synth } from './synth.js?v=202612181026';
+import { startMic } from './audio-in.js?v=202612181026';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181026';
+import { Gravador } from './ar-grava.js?v=202612181026';
+import { achaPontas, Pontas } from './pontas.js?v=202612181026';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181026';
+import { VERSAO } from './debug.js?v=202612181026';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -27,6 +27,7 @@ let gr = grade(quant), liga = null, leitura = null;   // liga: XRWebGLBinding; l
 let virada = false, viraDecidida = false, somaV = [0, 0], contV = 0, antV = [null, null];
 let poseAnt = null, toques = 0, semCamera = '', verLeitura = false, mic = null;
 const pend = [], ultima = { som: -1e9, imagem: -1e9 };
+let ultimaNota = -1e9;
 // Mão na frente das teclas: fundo da mesa vazia aprendido no plano do teclado.
 const fundo = new Fundo(), grav = new Gravador();
 let alfaMao = null, mascTex = null, temMao = false, quietoDesde = 0, cobertoDesde = 0;
@@ -125,7 +126,7 @@ function desenha(pv, mod, alfa) {
 
 function toca(i, forca = 0.8) {
   if (i < 0) return;
-  apertadas.set(i, performance.now() + 220);
+  apertadas.set(i, performance.now() + 220); ultimaNota = performance.now();
   if (synth) synth.play(ts[i].midi, forca);
   grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, via: viaAtual });
 }
@@ -209,11 +210,19 @@ function resolveSom() {
     const o = pend[0];
     if (mov.ultimo() < o.t + 20 && agora - o.received < 120) return;
     pend.shift();
+    // Com as pontas dos dedos à vista, o som diz QUANDO e a ponta que mais desceu diz QUAL tecla.
+    const b = temMao ? pontas.doSom(o.t) : null;
+    if (b) { if (agora - ultima.imagem < 420 || agora - ultima.som < 130) continue; ultima.som = agora; toques++; viaAtual = 'som'; toca(teclaDaPonta(b), 0.85); viaAtual = 'tela'; continue; }
     tocaDedo(o.t, 'som', 0.85, o.t - 260, o.t + 40);
   }
 }
+function teclaDaPonta(b) {
+  let i = Math.min(gr.h - 1, Math.round(b.y) + 2) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) i = Math.round(b.y) * gr.w + Math.round(b.x);
+  return gr.mapa.u[i] === gr.mapa.u[i] ? teclaEm(gr.mapa.u[i], gr.mapa.v[i], ts) : -1;
+}
 function ouviu(o) {
-  if (!fixado() || (synth && synth.isSelf(o.t, 60))) return;
+  if (!fixado() || (synth && synth.isSelf(o.t, 60)) || performance.now() - ultimaNota < 380) return;   // não ouve a própria nota
   grav.som(o.t); pend.push({ ...o, received: performance.now() }); resolveSom();
 }
 
@@ -241,7 +250,7 @@ function leDedo(frame, pose) {
   }
   const r0 = le(camTex, pvm, virada);
   const rapido = mexeu.d / dt > 0.00012 || mexeu.ang / dt > 0.0004;
-  grav.quadro(r0.g, gr.w, gr.h, t, rapido, r0.fora);
+  grav.quadro(r0.g, gr.w, gr.h, t, rapido, r0.fora, leitura.px);
   if (r0.fora > 0.6) { mov.limpa(); gat.limpa(); temMao = false; semCamera = 'mais da metade do teclado está fora da imagem'; return; }
   const r = mov.poe(r0.g, t, gr.w, gr.mapa);
   atualizaMao(leitura.px, t, !rapido, r);

@@ -22,9 +22,25 @@ export function achaPontas(alfa, w, h, mapa, { lado = 5, salto = 3 } = {}) {
   return pontas;
 }
 
+// (ver Pontas.doSom) O microfone diz QUANDO; aqui se escolhe QUAL dedo, mesmo com batida pequena.
 export class Pontas {
   constructor({ levanta = 2.5, desce = 3, janela = 650, perto = 12 } = {}) { Object.assign(this, { levanta, desce, janela, perto }); this.limpa(); }
-  limpa() { this.trilhas = []; }
+  limpa() { this.trilhas = []; this.agora = 0; }
+  // O som de uma batida chegou (tSom, já no relógio da imagem). O dedo que bateu é o que mais
+  // desceu no meio segundo anterior. Devolve { x, y, desc } ou null se nenhum desceu.
+  doSom(tSom, { antes = 520, minimo = 1 } = {}) {
+    let melhor = null;
+    for (const tr of this.trilhas) {
+      if (tr.sumiu) continue;
+      let alto = null, fim = null;
+      for (const q of tr.hist) { if (q.t < tSom - antes || q.t > tSom + 40) continue; if (!alto || q.y < alto.y) alto = q; fim = q; }
+      if (!alto || !fim || fim.t <= alto.t) continue;
+      const desc = fim.y - alto.y;
+      if (desc >= minimo && (!melhor || desc > melhor.desc)) melhor = { x: tr.x, y: fim.y, desc, tr };
+    }
+    if (melhor) { melhor.tr.armado = false; melhor.tr.repouso = melhor.y; delete melhor.tr; }
+    return melhor;
+  }
   // pontas: saída de achaPontas. Devolve as batidas deste quadro: [{ x, y, forca }].
   passo(pontas, t) {
     const livres = pontas.map((p) => ({ ...p })), saida = [];
@@ -50,6 +66,7 @@ export class Pontas {
       tr.idade++;
     }
     this.trilhas = this.trilhas.filter((tr) => (tr.sumiu || 0) < 4);
+    this.agora = t;
     for (const p of livres) if (!p.usada) this.trilhas.push({ x: p.x, y: p.y, hist: [{ t, y: p.y }], parado: 0, armado: true, repouso: p.y, idade: 0 });
     // Muitos dedos «batendo» no mesmo quadro = a mão inteira andou, não é batida.
     return saida.length > 2 ? [] : saida;

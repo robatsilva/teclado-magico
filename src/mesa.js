@@ -1,15 +1,15 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181016';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181016';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181016';
-import { LeitorGL } from './leitor-gl.js?v=202612181016';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181016';
-import { Gravador } from './ar-grava.js?v=202612181016';
-import { achaPontas, Pontas } from './pontas.js?v=202612181016';
-import { Synth } from './synth.js?v=202612181016';
-import { startMic } from './audio-in.js?v=202612181016';
-import { VERSAO } from './debug.js?v=202612181016';
+import { teclas } from './ar-geo.js?v=202612181026';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181026';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181026';
+import { LeitorGL } from './leitor-gl.js?v=202612181026';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181026';
+import { Gravador } from './ar-grava.js?v=202612181026';
+import { achaPontas, Pontas } from './pontas.js?v=202612181026';
+import { Synth } from './synth.js?v=202612181026';
+import { startMic } from './audio-in.js?v=202612181026';
+import { VERSAO } from './debug.js?v=202612181026';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -18,6 +18,7 @@ const cfg = { quant: 15, gira: false, cantos: null, soImagem: false, camera: '',
 const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); } catch (_) {} };
 
 let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
+let ultimaNota = -1e9;
 let foraTecl = false, quadroNovo = false, temVFC = false;
 let matriz = null, toques = 0, verLeitura = false, ultimoQuadro = -1;
 const pontas = new Pontas();
@@ -58,7 +59,7 @@ for (const n of NOMES) {
 
 function toca(i, forca = 0.8) {
   if (i < 0) return;
-  apertadas.set(i, performance.now() + 220);
+  apertadas.set(i, performance.now() + 220); ultimaNota = performance.now();
   if (synth) synth.play(ts[i].midi, forca);
   grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, via: viaAtual });
   notas.push({ t: performance.now(), i, midi: ts[i].midi, via: viaAtual }); if (notas.length > 500) notas.shift();
@@ -89,11 +90,19 @@ function resolveSom() {
     const o = pend[0];
     if (mov.ultimo() < o.t + 20 && agora - o.received < 120) return;
     pend.shift();
+    // Com as pontas dos dedos à vista, o som diz QUANDO e a ponta que mais desceu diz QUAL tecla.
+    const b = temMao ? pontas.doSom(o.t) : null;
+    if (b) { if (agora - ultima.imagem < 420 || agora - ultima.som < 130) continue; ultima.som = agora; toques++; viaAtual = 'som'; toca(teclaDaPonta(b), 0.85); viaAtual = 'tela'; continue; }
     tocaDedo(o.t, 'som', 0.85, o.t - 260, o.t + 40);
   }
 }
+function teclaDaPonta(b) {
+  let i = Math.min(gr.h - 1, Math.round(b.y) + 2) * gr.w + Math.round(b.x);
+  if (!(gr.mapa.u[i] === gr.mapa.u[i])) i = Math.round(b.y) * gr.w + Math.round(b.x);
+  return gr.mapa.u[i] === gr.mapa.u[i] ? teclaEm(gr.mapa.u[i], gr.mapa.v[i], ts) : -1;
+}
 function ouviu(o) {
-  if (cfg.soImagem || (synth && synth.isSelf(o.t, 60))) return;
+  if (cfg.soImagem || (synth && synth.isSelf(o.t, 60)) || performance.now() - ultimaNota < 380) return;   // não ouve a própria nota
   grav.som(o.t); pend.push({ ...o, received: performance.now() }); resolveSom();
 }
 
@@ -125,7 +134,7 @@ function passo() {
     G.sobeVideo(video);
     if (matriz) {
       const r0 = G.le(matriz, gr);
-      grav.quadro(r0.g, gr.w, gr.h, t, false, r0.fora);
+      grav.quadro(r0.g, gr.w, gr.h, t, false, r0.fora, r0.px);
       if (grav.n && !grav.ativo && !salvando) salvaGravacao();
       foraTecl = r0.fora > 0.5;
       if (foraTecl) { mov.limpa(); gat.limpa(); temMao = false; }
