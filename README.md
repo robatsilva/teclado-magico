@@ -54,5 +54,7 @@ imagem. Ainda falta o teste em celular de verdade.
 
 Realidade aumentada do Chrome no Android (WebXR): o teclado tem tamanho de piano de verdade e fica
 fixo no ponto da mesa escolhido, mesmo andando com o celular. Passo 1: posicionar, fixar e tocar
-na tecla pela tela. O toque com o dedo na mesa ainda não existe neste modo. Conferido só o
-desenho no computador (`ar.html?demo`); a parte de realidade aumentada só roda em celular.
+na tecla pela tela. Passo 2: toque com o dedo na mesa. A imagem da câmera (WebXR «camera-access»)
+é desentortada para o plano do teclado, como vista de cima, e ali vale a leitura de movimento do
+modo simples (dedo que desce e para, ou som da batida). Conferidos no computador só o desenho e
+a vista de cima (`ar.html?demo`); a realidade aumentada só roda em celular.
