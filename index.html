@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex">
   <title>Teclado Mágico</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=202612172211">
 </head>
 <body>
   <main id="app">
@@ -18,23 +18,25 @@
       <p class="lede">Toque piano em qualquer mesa. O celular vê seus dedos e ouve as batidas.</p>
       <fieldset class="escolha">
         <legend>Onde vai ficar o celular?</legend>
-        <label><input type="radio" name="facing" value="user" checked><span><b>Na minha frente</b>Câmera frontal, como espelho</span></label>
-        <label><input type="radio" name="facing" value="environment"><span><b>Comigo, apontado para a mesa</b>Câmera traseira, vejo minhas mãos</span></label>
+        <label><input type="radio" name="facing" value="environment" checked><span><b>Comigo, apontado para a mesa</b>Câmera traseira, vejo minhas mãos. Reconhece melhor.</span></label>
+        <label><input type="radio" name="facing" value="user"><span><b>Na minha frente</b>Câmera frontal, como espelho. Precisa ficar no alto.</span></label>
       </fieldset>
-      <ol class="steps" id="passosFrontal">
-        <li>Apoie o celular deitado de lado, com a tela virada para você, a uns 40 cm.</li>
-        <li>Incline um pouco para baixo, até suas duas mãos aparecerem na tela.</li>
+      <ol class="steps" id="passosFrontal" hidden>
+        <li>Apoie o celular deitado de lado em cima de algo alto, uns 30 cm acima da mesa (uma pilha de livros), com a tela virada para você.</li>
+        <li>Incline bem para baixo, até suas duas mãos aparecerem no meio da tela. Com o celular baixo, na altura da mesa, ele não reconhece as mãos.</li>
+        <li>Use boa luz: no escuro ou com luz muito amarela ele erra mais.</li>
         <li>Use fone com fio, se tiver.</li>
       </ol>
-      <ol class="steps" id="passosTraseira" hidden>
+      <ol class="steps" id="passosTraseira">
         <li>Prenda o celular no peito ou num suporte, deitado de lado, com a tela virada para você.</li>
         <li>Aponte a câmera inclinada para a mesa, não reta de cima, até ver as duas mãos inteiras.</li>
         <li>Deixe um objeto na mesa, perto das mãos: ele ajuda o teclado a ficar preso no lugar.</li>
+        <li>Use boa luz: no escuro ou com luz muito amarela ele erra mais.</li>
         <li>Use fone com fio, se tiver.</li>
       </ol>
       <button id="startBtn" class="primary">Começar</button>
       <p id="startStatus" class="status" role="status"></p>
-      <p class="small">A imagem e o som ficam só neste aparelho.</p>
+      <p class="small">A imagem e o som ficam só neste aparelho. <span id="versao"></span></p>
     </section>
 
     <section id="stage" class="screen" hidden>
@@ -44,6 +46,7 @@
       <div id="prompt" class="prompt" role="status"></div>
       <div class="hud top">
         <div id="meter" class="meter" title="Nível da batida"><span id="meterBar"></span><i id="meterThr"></i></div>
+        <span id="vistas" class="pill"></span>
         <span id="testStats" class="pill" hidden></span>
         <button id="moverBtn" class="icon" aria-label="Colocar o teclado de novo" hidden>↺</button>
         <button id="settingsBtn" class="icon" aria-label="Ajustes">⚙︎</button>
@@ -82,6 +85,6 @@
     </section>
   </main>
   <div id="toast" class="toast" role="alert" hidden></div>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=202612172211"></script>
 </body>
 </html>

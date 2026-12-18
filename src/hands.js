@@ -1,6 +1,6 @@
 // HandLandmarker wrapper; motion tracking lives in tracks.js.
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { TrackStore, TIPS } from './tracks.js';
+import { TrackStore, TIPS } from './tracks.js?v=202612172211';
 
 export { TIPS };
 
@@ -10,9 +10,11 @@ export async function createHandTracker() {
     baseOptions: { modelAssetPath: new URL('../models/hand_landmarker.task', import.meta.url).href, delegate },
     runningMode: 'VIDEO',
     numHands: 1,
-    minHandDetectionConfidence: 0.5,
-    minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    // 0,3 em vez do padrão 0,5: na medição (tools/medicao) achou 78% das mãos contra 73%, com
+    // ganho maior em pele escura (69% contra 59%) e poucos falsos.
+    minHandDetectionConfidence: 0.3,
+    minHandPresenceConfidence: 0.3,
+    minTrackingConfidence: 0.3,
   });
   // Dois leitores, um para cada metade da imagem (com sobra no meio). A mão vista de frente e
   // de longe é pequena demais para o detector na imagem inteira; na metade ela dobra de tamanho.

@@ -1,20 +1,20 @@
 // Screens, state, and the glue between camera, mic, fusion and sound.
-import { startCamera, onFrames } from './camera.js';
-import { createHandTracker } from './hands.js';
-import { Keyboard, SCALES } from './keyboard.js';
-import { Renderer } from './render.js';
-import { startMic } from './audio-in.js';
-import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js';
-import { Synth, PRESETS } from './synth.js';
-import { Debug } from './debug.js';
-import { MesaFixa, aplica, inverte } from './estabiliza.js';
+import { startCamera, onFrames } from './camera.js?v=202612172211';
+import { createHandTracker } from './hands.js?v=202612172211';
+import { Keyboard, SCALES } from './keyboard.js?v=202612172211';
+import { Renderer } from './render.js?v=202612172211';
+import { startMic } from './audio-in.js?v=202612172211';
+import { scoreTap, pickKeys, StopDetector, Retrigger, fitLatency, FUSION } from './fusion.js?v=202612172211';
+import { Synth, PRESETS } from './synth.js?v=202612172211';
+import { Debug, VERSAO } from './debug.js?v=202612172211';
+import { MesaFixa, aplica, inverte } from './estabiliza.js?v=202612172211';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'teclado-ar-v1';
 
 const settings = {
   instrument: 'piano', sensitivity: 6, gateMs: 60, visionOnly: false,
-  facing: 'user', calFacing: null, fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
+  facing: 'environment', calFacing: null, fillLight: false, debug: false, L: 0, calibrated: false, keyboard: null, rtt: null,
   ...load(),
 };
 
@@ -126,6 +126,7 @@ $('facingSel').addEventListener('change', (e) => {
 });
 $('moverBtn').addEventListener('click', () => enter('place'));
 mostraEscolha();
+$('versao').textContent = `versão ${VERSAO.slice(4)}`;
 
 // ---------- Per-frame loop ----------
 function frame(t, now) {
@@ -169,6 +170,7 @@ function step(t) {
     debug.record('stats', { fps: debug.fps, inferMs: Math.round(tracker.inferMs), camLag: Math.round(camLag), hands: hands.length,
       w: video.videoWidth, h: video.videoHeight, mode, facing: settings.facing, mesa: mesa.ativo ? `${mesa.e.inliers}/${mesa.e.pontos.length}` : null, delegate: tracker.delegate, ctx: ctx && ctx.state });
   }
+  $('vistas').textContent = `mãos: ${hands.length} · ${debug.fps} q/s · ${VERSAO.slice(4)}`;
   renderer.showHandles = mode === 'adjust';
   renderer.draw({ T, hands, keyboard: kb, placing: place && place.quad ? place : null });
   debug.render({
@@ -196,7 +198,7 @@ function enter(m) {
   tracker.store.historyMs = m === 'calibrate' ? 30000 : 600;   // calibration needs the whole session
   if (m === 'place') {
     kb.quad = null; mesa.limpa(); T = null; avisoPerdido = false;
-    place = { hold: 0, quad: null, prev: null, progress: 0 };
+    place = { hold: 0, quad: null, prev: null, progress: 0, semMaos: 0 };
     prompt('Ponha as duas mãos abertas na mesa, onde você quer o teclado, e fique paradinha.');
   } else if (m === 'calibrate') {
     calib = { onsets: [], started: performance.now(), ready: false };
@@ -221,6 +223,12 @@ const SPAN_HINTS = {
 };
 function stepPlace(t) {
   const resetHold = (msg) => { place.hold = t; place.prev = null; place.quad = null; place.progress = 0; prompt(msg); };
+  if (hands.length !== 2) {
+    place.semMaos ||= t;
+    if (t - place.semMaos > 5000) return resetHold(traseira()
+      ? 'Não achei suas duas mãos. Afaste o celular até elas aparecerem inteiras, com boa luz.'
+      : 'Não achei suas duas mãos. Ponha o celular mais alto (uns 30 cm da mesa) e incline para baixo, ou troque para a câmera traseira em ⚙︎.');
+  } else place.semMaos = 0;
   if (hands.length !== 2) return resetHold(hands.length ? 'Faltou uma mão! Ponha as duas abertas na mesa.' : 'Ponha as duas mãos abertas na mesa, onde você quer o teclado, e fique paradinha.');
   const [l, r] = hands;
   const W = video.videoWidth, H = video.videoHeight;
@@ -441,7 +449,7 @@ $('replaceBtn').addEventListener('click', () => { $('settings').close(); enter('
 $('adjustBtn').addEventListener('click', () => { $('settings').close(); if (kb.quad) enter('adjust'); });
 $('calibBtn').addEventListener('click', () => { $('settings').close(); if (kb.quad) enter('calibrate'); });
 $('exportBtn').addEventListener('click', () => debug.export({
-  ua: navigator.userAgent, settings, keyboard: kb.toJSON(), fusion: FUSION,
+  versao: VERSAO, ua: navigator.userAgent, settings, keyboard: kb.toJSON(), fusion: FUSION,
   video: { w: video.videoWidth, h: video.videoHeight }, mic: mic && mic.settings,
   test: test && { n: test.n, ok: test.ok, miss: test.miss, confusion: test.confusion },
 }));

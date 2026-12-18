@@ -26,6 +26,8 @@ MediaPipe 1.0.1 do npm oficial. Mudanças: português, Dó-Ré-Mi, modo fácil d
 sem service worker, servidor local.
 
 ## Estado
-- Testes: `npm test` (66). Ensaio simulado no Chrome (foto de mãos, 40 batidas): frontal 37 a 38, traseira com balanço 35, todas na tecla esperada.
+- Testes: `npm test` (66). Ensaio simulado no Chrome (40 batidas): frontal 40, traseira com balanço 35, todas na tecla esperada.
+- Medição do leitor de mãos em 420 cenas (tons de pele, ângulos, fundo com pessoa e objetos): `tools/medicao/README.md`.
+- Publicar: `node tools/carimba.mjs` (carimba a versão) e `git push`.
 - Falta: teste em celular com mão de verdade (Ajustes > Teste de acerto, depois Salvar dados do teste).
 - Ainda não tem: teclas pretas, músicas para seguir.

@@ -1,5 +1,7 @@
 // Debug overlay (fps, timings, onset log) and an exportable session log.
 
+export const VERSAO = '202612172211';   // preenchida por tools/carimba.mjs
+
 export class Debug {
   constructor(el) {
     this.el = el;
