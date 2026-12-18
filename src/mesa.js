@@ -1,14 +1,14 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612180957';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612180957';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612180957';
-import { LeitorGL } from './leitor-gl.js?v=202612180957';
-import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180957';
-import { Gravador } from './ar-grava.js?v=202612180957';
-import { Synth } from './synth.js?v=202612180957';
-import { startMic } from './audio-in.js?v=202612180957';
-import { VERSAO } from './debug.js?v=202612180957';
+import { teclas } from './ar-geo.js?v=202612181008';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181008';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181008';
+import { LeitorGL } from './leitor-gl.js?v=202612181008';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181008';
+import { Gravador } from './ar-grava.js?v=202612181008';
+import { Synth } from './synth.js?v=202612181008';
+import { startMic } from './audio-in.js?v=202612181008';
+import { VERSAO } from './debug.js?v=202612181008';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -64,7 +64,8 @@ function toca(i, forca = 0.8) {
 // Som e imagem podem perceber a mesma batida: quem chega primeiro toca.
 function tocaDedo(t, via, forca, t0, t1) {
   const agora = performance.now(), outra = via === 'som' ? 'imagem' : 'som';
-  if (agora - ultima[outra] < 260) return;
+  // O microfone chega de 100 a 300 ms depois da imagem: a mesma batida não pode tocar duas vezes.
+  if (agora - ultima[outra] < (via === 'som' ? 420 : 200) || agora - ultima[via] < 130) return;
   const p = pontaDoToque(mov.energia(t0, t1), gr.mapa);
   if (p.u == null) return;
   ultima[via] = agora; toques++;
@@ -94,6 +95,7 @@ function atualizaMao(px, t, r) {
     temMao = false; return;
   }
   const cob = fundo.frente(px, alfaMao, gr.mapa, gr.w);
+  if (r) soFrente(r.res, alfaMao, gr.w);      // sombra e reflexo não contam como dedo
   for (let i = 0, j = 3; i < n; i++, j += 4) if (!px[j]) alfaMao[i] = 0;
   cobertoDesde = cob > 0.6 ? cobertoDesde || t : 0;
   if (cobertoDesde && t - cobertoDesde > 1500) { fundo.limpa(); temMao = false; quietoDesde = 0; return; }

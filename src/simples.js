@@ -176,8 +176,17 @@ export class Fundo {
     alfa.fill(0);
     for (let i = 0, j = 0; i < alfa.length; i++, j += 4) {
       const d = Math.abs(rgba[j] - r[j]) + Math.abs(rgba[j + 1] - r[j + 1]) + Math.abs(rgba[j + 2] - r[j + 2]);
-      if (d > 45) alfa[i] = 255;
-      else if (d < 25) { r[j] += 0.03 * (rgba[j] - r[j]); r[j + 1] += 0.03 * (rgba[j + 1] - r[j + 1]); r[j + 2] += 0.03 * (rgba[j + 2] - r[j + 2]); }
+      if (d > 45) {
+        // Sombra: tudo escurece na mesma proporção (a cor não muda). Mão ou objeto muda a cor,
+        // clareia, ou escurece demais. Sombra não é «frente» e não pode tocar tecla.
+        const a0 = r[j], a1 = r[j + 1], a2 = r[j + 2], c0 = rgba[j], c1 = rgba[j + 1], c2 = rgba[j + 2];
+        let sombra = false;
+        if (c0 <= a0 + 3 && c1 <= a1 + 3 && c2 <= a2 + 3 && a0 > 24 && a1 > 24 && a2 > 24) {
+          const q0 = c0 / a0, q1 = c1 / a1, q2 = c2 / a2, mn = Math.min(q0, q1, q2), mx = Math.max(q0, q1, q2);
+          sombra = mn > 0.4 && mx - mn < 0.1;
+        }
+        if (!sombra) alfa[i] = 255;
+      } else if (d < 25) { r[j] += 0.03 * (rgba[j] - r[j]); r[j + 1] += 0.03 * (rgba[j + 1] - r[j + 1]); r[j + 2] += 0.03 * (rgba[j + 2] - r[j + 2]); }
     }
     // Mão com cor parecida com a da mesa sai cheia de buracos: tira pontos soltos e fecha os
     // buracos (encolhe 1, engorda 4, encolhe 3).
@@ -189,6 +198,13 @@ export class Fundo {
     for (let i = 0; i < alfa.length; i++) if (alfa[i] && mapa.u[i] === mapa.u[i]) cob++;
     return cob / Math.max(1, mapa.dentro);
   }
+}
+
+// Deixa no movimento só o que está na frente do fundo (mão, objeto), com 2 pontos de folga.
+// Tira a sombra e os reflexos, que também «se mexem» mas não são dedo.
+export function soFrente(res, alfa, w) {
+  const gordo = new Uint8Array(alfa.length); passa(alfa, gordo, w, 2, true);
+  for (let i = 0; i < res.length; i++) if (res[i] && !gordo[i]) res[i] = 0;
 }
 
 // Engorda (true) ou encolhe (false) a máscara em n pontos, em cruz, um ponto por vez.
