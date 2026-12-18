@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181145';
+import { desenhaEsqueleto } from './plano.js?v=202612181153';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -12,12 +12,27 @@ export async function criaMaosTopo() {
     baseOptions: { modelAssetPath: new URL('../models/hand_landmarker.task', import.meta.url).href, delegate },
     runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
   });
-  let leitor, delegate = 'GPU';
-  try { leitor = await cria('GPU'); } catch (_) { delegate = 'CPU'; leitor = await cria('CPU'); }
+  // Em alguns celulares o leitor pela placa de vídeo (GPU) roda mas nunca acha mão nenhuma. Enquanto
+  // nenhum dos dois jeitos viu uma mão, reveza GPU e processador (CPU); quem vir primeiro fica
+  // (se foi o CPU, confere se a GPU também vê aquela imagem: vendo, fica a GPU, que é mais rápida).
+  const GUARDA = 'teclado-maos-leitor', outro = (x) => (x === 'GPU' ? 'CPU' : 'GPU');
+  const pedido = new URLSearchParams(location.search).get('maos');
+  let ativo = pedido === 'cpu' ? 'CPU' : pedido === 'gpu' ? 'GPU' : 'GPU';
+  try { if (!pedido && localStorage.getItem(GUARDA) === 'CPU') ativo = 'CPU'; } catch (_) {}
+  const leitores = {};
+  try { leitores[ativo] = await cria(ativo); } catch (_) { ativo = outro(ativo); leitores[ativo] = await cria(ativo); }
+  let confirmado = !!pedido, vazio = 0, criando = false;
+  const troca = () => {
+    const o = outro(ativo);
+    if (leitores[o]) { ativo = o; return; }
+    if (criando) return;
+    criando = true;
+    cria(o).then((l) => { leitores[o] = l; ativo = o; vazio = 0; }).catch(() => { confirmado = true; }).finally(() => { criando = false; });
+  };
   const tela = document.createElement('canvas'), grande = document.createElement('canvas'), masc = document.createElement('canvas');
   let ult = 0, alfa = null;
   return {
-    delegate,
+    get delegate() { return ativo; },
     // fonte: vídeo/canvas, ou { px (RGBA, linha 0 em cima), w, h }. paraGrade: (x, y da imagem, 0…1) →
     // ponto da grade ou null. Devolve { maos, pontas: [{ id, x, y, bx, by }], esq: pontos de cada mão }.
     detecta(fonte, t, paraGrade) {
@@ -33,8 +48,16 @@ export async function criaMaosTopo() {
           img = grande;
         }
       }
-      const tt = Math.max(ult + 1, Math.round(t)); ult = tt;       // o leitor exige tempo sempre crescente
-      const d = leitor.detectForVideo(img, tt), pontas = [], esq = [];
+      const roda = (qual) => { const tt = Math.max(ult + 1, Math.round(t)); ult = tt; return leitores[qual].detectForVideo(img, tt); };   // o leitor exige tempo sempre crescente
+      let d = roda(ativo);
+      if (d.landmarks.length) {
+        if (!confirmado) {
+          if (ativo === 'CPU' && leitores.GPU) { const g = roda('GPU'); if (g.landmarks.length) { ativo = 'GPU'; d = g; } }
+          confirmado = true; try { localStorage.setItem(GUARDA, ativo); } catch (_) {}
+        }
+        vazio = 0;
+      } else if (!confirmado && ++vazio >= 45) { vazio = 0; troca(); }
+      const pontas = [], esq = [];
       d.landmarks.forEach((l, i) => {
         const g = l.map((q) => paraGrade(q.x, q.y)); esq.push(g);
         if (BASE.some((j) => !g[j])) return;

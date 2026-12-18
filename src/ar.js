@@ -1,15 +1,15 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181145';
-import { Synth } from './synth.js?v=202612181145';
-import { startMic } from './audio-in.js?v=202612181145';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181145';
-import { Gravador } from './ar-grava.js?v=202612181145';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181145';
-import { achaPontas, Pontas } from './pontas.js?v=202612181145';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181145';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181145';
-import { VERSAO } from './debug.js?v=202612181145';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181153';
+import { Synth } from './synth.js?v=202612181153';
+import { startMic } from './audio-in.js?v=202612181153';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181153';
+import { Gravador } from './ar-grava.js?v=202612181153';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181153';
+import { achaPontas, Pontas } from './pontas.js?v=202612181153';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181153';
+import { imagemParaGrade, noMapa } from './plano.js?v=202612181153';
+import { VERSAO } from './debug.js?v=202612181153';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -245,7 +245,7 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181145').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
+  import('./maos-topo.js?v=202612181153').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, m, t, tocar) {
@@ -419,7 +419,7 @@ function quadro(t, frame) {
     }
     atual = modelo;
     dica(semCamera ? 'Fixado, mas não leio o dedo: ' + semCamera + '. (Tocar na tela funciona.)'
-      : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Saiu: ${ultimas.join(' ') || '—'}${maos || fundo.ref ? '' : ' · tire a mão um instante'}${comMaos ? ' · mão vista' + (naFaixa ? ' (faixa)' : '') : maos ? ' · mão não vista' : ''}${verLeitura && camInfo ? ' · ' + camInfo : ''}${viraDecidida ? (virada ? ' · B' : ' · A') : ' · ajustando'}${mic ? '' : ' · sem microfone'}`);
+      : `${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Saiu: ${ultimas.join(' ') || '—'}${maos || fundo.ref ? '' : ' · tire a mão um instante'}${comMaos ? ' · mão vista' + (naFaixa ? ' (faixa)' : '') : maos ? ' · mão não vista' : ''}${verLeitura && maos ? ' · leitor ' + maos.delegate : ''}${verLeitura && camInfo ? ' · ' + camInfo : ''}${viraDecidida ? (virada ? ' · B' : ' · A') : ' · ajustando'}${mic ? '' : ' · sem microfone'}`);
   }
   if (!atual) return;
   for (const v of pose.views) {
