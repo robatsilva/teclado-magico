@@ -1,17 +1,18 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181153';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181153';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181153';
-import { LeitorGL } from './leitor-gl.js?v=202612181153';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181153';
-import { Gravador } from './ar-grava.js?v=202612181153';
-import { nomeDaTecla } from './rotulos-gl.js?v=202612181153';
-import { achaPontas, Pontas } from './pontas.js?v=202612181153';
-import { Synth } from './synth.js?v=202612181153';
-import { startMic } from './audio-in.js?v=202612181153';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181153';
-import { VERSAO } from './debug.js?v=202612181153';
+import { teclas } from './ar-geo.js?v=202612181206';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181206';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181206';
+import { LeitorGL } from './leitor-gl.js?v=202612181206';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181206';
+import { Gravador } from './ar-grava.js?v=202612181206';
+import { nomeDaTecla } from './rotulos-gl.js?v=202612181206';
+import { achaPontas, Pontas } from './pontas.js?v=202612181206';
+import { Synth } from './synth.js?v=202612181206';
+import { startMic } from './audio-in.js?v=202612181206';
+import { imagemParaGrade, noMapa } from './plano.js?v=202612181206';
+import { VERSAO } from './debug.js?v=202612181206';
+import * as M from './metricas.js?v=202612181206';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -66,6 +67,7 @@ function toca(i, forca = 0.8) {
   if (i < 0) return;
   apertadas.set(i, performance.now() + 220); ultimaNota = performance.now();
   if (synth) synth.play(ts[i].midi, forca);
+  M.evento({ nota: nomeDaTecla(ts, i), via: viaAtual, versao: VERSAO });
   grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, nome: nomeDaTecla(ts, i), via: viaAtual, camada: maos ? 'mao' : temMao ? 'recorte' : 'movimento' });
   ultimas.push(nomeDaTecla(ts, i)); if (ultimas.length > 8) ultimas.shift();
   notas.push({ t: performance.now(), i, midi: ts[i].midi, via: viaAtual }); if (notas.length > 500) notas.shift();
@@ -82,12 +84,15 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181153').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
+  import('./maos-topo.js?v=202612181206').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
 function passoMaos(fonte, m, t, tocar) {
   if (!maos) return false;
+  const t0 = performance.now();
   let d; try { d = maos.detecta(fonte, t, imagemParaGrade(m, gr)); } catch (_) { maos = null; return false; }
+  M.conta('quadros'); M.conta('msLeitor', performance.now() - t0); if (d.maos) M.conta('comMao'); M.ultimo('leitor', maos.delegate);
+  M.ultimo('pontas', d.pontas.map((p) => p.id.slice(-2) + ':' + Math.round(p.x) + '/' + p.y.toFixed(1) + '/' + (p.y - p.by).toFixed(1)).join(' ')); M.foto(maos.imagem);
   if (d.maos) semMaoHa = 0; else semMaoHa++;
   grav.anota(d.pontas.map((p) => p.id.slice(-2) + ':' + Math.round(p.x) + '/' + p.y.toFixed(1) + '/' + (p.y - p.by).toFixed(1)).join(' '));
   const vale = semMaoHa < 10;
@@ -131,6 +136,7 @@ function teclaDaPonta(b) {
 }
 function ouviu(o) {
   if (cfg.soImagem || (synth && synth.isSelf(o.t, 60)) || performance.now() - ultimaNota < 380) return;   // não ouve a própria nota
+  M.evento({ som: Math.round(o.t) });
   grav.som(o.t); pend.push({ ...o, received: performance.now() }); resolveSom();
 }
 

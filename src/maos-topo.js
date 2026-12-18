@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181153';
+import { desenhaEsqueleto } from './plano.js?v=202612181206';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -21,7 +21,7 @@ export async function criaMaosTopo() {
   try { if (!pedido && localStorage.getItem(GUARDA) === 'CPU') ativo = 'CPU'; } catch (_) {}
   const leitores = {};
   try { leitores[ativo] = await cria(ativo); } catch (_) { ativo = outro(ativo); leitores[ativo] = await cria(ativo); }
-  let confirmado = !!pedido, vazio = 0, criando = false;
+  let confirmado = !!pedido, vazio = 0, criando = false, ultimaImg = null;
   const troca = () => {
     const o = outro(ativo);
     if (leitores[o]) { ativo = o; return; }
@@ -33,6 +33,7 @@ export async function criaMaosTopo() {
   let ult = 0, alfa = null;
   return {
     get delegate() { return ativo; },
+    get imagem() { return ultimaImg; },      // o que o leitor recebeu por último (para conferência)
     // fonte: vídeo/canvas, ou { px (RGBA, linha 0 em cima), w, h }. paraGrade: (x, y da imagem, 0…1) →
     // ponto da grade ou null. Devolve { maos, pontas: [{ id, x, y, bx, by }], esq: pontos de cada mão }.
     detecta(fonte, t, paraGrade) {
@@ -49,6 +50,7 @@ export async function criaMaosTopo() {
         }
       }
       const roda = (qual) => { const tt = Math.max(ult + 1, Math.round(t)); ult = tt; return leitores[qual].detectForVideo(img, tt); };   // o leitor exige tempo sempre crescente
+      ultimaImg = img;
       let d = roda(ativo);
       if (d.landmarks.length) {
         if (!confirmado) {
