@@ -49,3 +49,10 @@ uma mão só, luva, lápis ou brinquedo.
 Ensaio no computador (mãos de foto, 40 batidas por rodada): frontal 40/40 com som e 40/40 só
 imagem; traseira 40/40 com som e 38/40 só imagem; traseira balançando 40/40 com som e 38/40 só
 imagem. Ainda falta o teste em celular de verdade.
+
+## Teclado preso na mesa (`ar.html`, desde 18/12/2026)
+
+Realidade aumentada do Chrome no Android (WebXR): o teclado tem tamanho de piano de verdade e fica
+fixo no ponto da mesa escolhido, mesmo andando com o celular. Passo 1: posicionar, fixar e tocar
+na tecla pela tela. O toque com o dedo na mesa ainda não existe neste modo. Conferido só o
+desenho no computador (`ar.html?demo`); a parte de realidade aumentada só roda em celular.

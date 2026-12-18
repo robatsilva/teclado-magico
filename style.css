@@ -69,3 +69,4 @@ dialog .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .escolha input:checked + span { border-color: var(--accent); background: rgba(127, 227, 255, 0.1); }
 .escolha input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-height: 560px) { #start { justify-content: flex-start; } #start h1 { font-size: 1.4rem; } }
+a.novo { color: var(--accent); }
