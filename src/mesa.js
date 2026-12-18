@@ -1,0 +1,192 @@
+// Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
+// do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
+import { teclas } from './ar-geo.js?v=202612180943';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612180943';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612180943';
+import { LeitorGL } from './leitor-gl.js?v=202612180943';
+import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180943';
+import { Gravador } from './ar-grava.js?v=202612180943';
+import { Synth } from './synth.js?v=202612180943';
+import { startMic } from './audio-in.js?v=202612180943';
+import { VERSAO } from './debug.js?v=202612180943';
+
+const $ = (id) => document.getElementById(id);
+const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
+const salvo = (() => { try { return JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch (_) { return {}; } })();
+const cfg = { quant: 15, gira: false, cantos: null, soImagem: false, camera: '', ...salvo };
+const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(cfg)); } catch (_) {} };
+
+let ts, gr, G = null, video = null, stream = null, ctx = null, synth = null, mic = null;
+let matriz = null, toques = 0, verLeitura = false, ultimoQuadro = -1;
+const mov = new Movimento(), gat = new Gatilho(), fundo = new Fundo(), grav = new Gravador();
+const apertadas = new Map(), pend = [], ultima = { som: -1e9, imagem: -1e9 };
+const notas = [];
+let alfaMao = null, temMao = false, quietoDesde = 0, cobertoDesde = 0, viaAtual = 'tela';
+
+$('versao').textContent = 'Versão ' + VERSAO.slice(4);
+const dica = (t) => { if ($('dica').textContent !== t) $('dica').textContent = t; };
+
+function limpaLeitura() { mov.limpa(); gat.limpa(); fundo.limpa(); temMao = false; quietoDesde = 0; cobertoDesde = 0; }
+function refaz() {
+  ts = teclas(cfg.quant, cfg.quant === 22 ? 48 : 60); gr = grade(cfg.quant); apertadas.clear();
+  if (!cfg.cantos) cfg.cantos = cantosPadrao(cfg.gira);
+  matriz = matrizDosCantos(cfg.cantos, cfg.quant);
+  $('quantas').textContent = cfg.quant + ' teclas';
+  limpaLeitura(); poeCantos(); guarda();
+}
+// Os cantos são guardados em fração da imagem da câmera; na tela virada aparecem do outro lado.
+function poeCantos() {
+  for (const n of NOMES) { const c = cfg.cantos[n], e = $('c-' + n); e.style.left = (cfg.gira ? 1 - c.x : c.x) * 100 + '%'; e.style.top = (cfg.gira ? 1 - c.y : c.y) * 100 + '%'; }
+}
+for (const n of NOMES) {
+  const e = $('c-' + n);
+  e.addEventListener('pointerdown', (ev) => { e.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+  e.addEventListener('pointermove', (ev) => {
+    if (!e.hasPointerCapture(ev.pointerId)) return;
+    const r = $('palco').getBoundingClientRect();
+    let x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    if (cfg.gira) { x = 1 - x; y = 1 - y; }
+    const antes = cfg.cantos[n]; cfg.cantos[n] = { x, y };
+    if (!matrizDosCantos(cfg.cantos, cfg.quant)) { cfg.cantos[n] = antes; return; }     // não deixa «dobrar» o teclado
+    matriz = matrizDosCantos(cfg.cantos, cfg.quant); limpaLeitura(); poeCantos();
+  });
+  e.addEventListener('pointerup', guarda);
+}
+
+function toca(i, forca = 0.8) {
+  if (i < 0) return;
+  apertadas.set(i, performance.now() + 220);
+  if (synth) synth.play(ts[i].midi, forca);
+  grav.nota({ t: Math.round(performance.now()), i, midi: ts[i].midi, via: viaAtual });
+  notas.push({ t: performance.now(), i, midi: ts[i].midi, via: viaAtual }); if (notas.length > 500) notas.shift();
+}
+// Som e imagem podem perceber a mesma batida: quem chega primeiro toca.
+function tocaDedo(t, via, forca, t0, t1) {
+  const agora = performance.now(), outra = via === 'som' ? 'imagem' : 'som';
+  if (agora - ultima[outra] < 260) return;
+  const p = pontaDoToque(mov.energia(t0, t1), gr.mapa);
+  if (p.u == null) return;
+  ultima[via] = agora; toques++;
+  viaAtual = via; toca(teclaEm(p.u, p.v, ts), forca); viaAtual = 'tela';
+}
+function resolveSom() {
+  const agora = performance.now();
+  while (pend.length) {
+    const o = pend[0];
+    if (mov.ultimo() < o.t + 20 && agora - o.received < 120) return;
+    pend.shift();
+    tocaDedo(o.t, 'som', 0.85, o.t - 260, o.t + 40);
+  }
+}
+function ouviu(o) {
+  if (cfg.soImagem || (synth && synth.isSelf(o.t, 60))) return;
+  pend.push({ ...o, received: performance.now() }); resolveSom();
+}
+
+function atualizaMao(px, t, r) {
+  const n = gr.w * gr.h;
+  if (!alfaMao || alfaMao.length !== n) alfaMao = new Uint8Array(n);
+  if (!fundo.ref) {
+    let mexe = 0; if (r) for (let i = 0; i < r.res.length; i += 3) if (r.res[i]) mexe++;
+    quietoDesde = r && mexe < 4 ? quietoDesde || t : 0;
+    if (quietoDesde && t - quietoDesde > 700) fundo.captura(px);
+    temMao = false; return;
+  }
+  const cob = fundo.frente(px, alfaMao, gr.mapa, gr.w);
+  for (let i = 0, j = 3; i < n; i++, j += 4) if (!px[j]) alfaMao[i] = 0;
+  cobertoDesde = cob > 0.6 ? cobertoDesde || t : 0;
+  if (cobertoDesde && t - cobertoDesde > 1500) { fundo.limpa(); temMao = false; quietoDesde = 0; return; }
+  G.sobeMascara(alfaMao, gr); temMao = cob <= 0.6;
+}
+
+function passo() {
+  requestAnimationFrame(passo);
+  if (!video || video.readyState < 2 || !video.videoWidth) return;
+  const t = performance.now(), novo = video.currentTime !== ultimoQuadro;
+  if (novo) {
+    ultimoQuadro = video.currentTime;
+    G.sobeVideo(video);
+    if (matriz) {
+      const r0 = G.le(matriz, gr);
+      grav.quadro(r0.g, gr.w, gr.h, t, false, r0.fora);
+      if (grav.n && !grav.ativo && !salvando) salvaGravacao();
+      if (r0.fora > 0.15) { mov.limpa(); gat.limpa(); temMao = false; }
+      else {
+        const r = mov.poe(r0.g, t, gr.w, gr.mapa);
+        atualizaMao(r0.px, t, r);
+        const ev = gat.passo(r, gr.mapa, gr.w);
+        if (ev) tocaDedo(ev.t, 'imagem', Math.min(1, Math.max(0.45, 0.45 + ev.forca * 6)), ev.t - 140, ev.t + 10);
+      }
+    }
+    resolveSom();
+  }
+  const set = new Set(); for (const [i, ate] of apertadas) { if (ate > t) set.add(i); else apertadas.delete(i); }
+  G.fundo(cfg.gira);
+  if (matriz) G.teclado(cfg.gira ? girada(matriz) : matriz, ts, set, temMao ? 0.92 : 0.6, gr, temMao);
+  if (verLeitura) G.miniatura();
+  dica(`${grav.ativo ? '⏺ gravando ' + grav.resta() + ' s · ' : ''}Toques: ${toques}${fundo.ref ? '' : ' · tire as mãos do teclado um instante'}${mic || cfg.soImagem ? '' : ' · sem microfone'}`);
+}
+
+let salvando = false;
+async function salvaGravacao() {
+  salvando = true; $('gravar').textContent = '⏺ Gravar teste';
+  try {
+    const arq = await grav.arquivo(), a = document.createElement('a');
+    a.href = URL.createObjectURL(arq); a.download = arq.name; a.click();
+    grav.n = 0; grav.q = [];
+  } catch (_) {}
+  salvando = false;
+}
+
+async function abreCamera() {
+  if (stream) stream.getTracks().forEach((x) => x.stop());
+  const v = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  if (cfg.camera) v.deviceId = { exact: cfg.camera };
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: v }); }
+  catch (e) { if (!cfg.camera) throw e; cfg.camera = ''; delete v.deviceId; stream = await navigator.mediaDevices.getUserMedia({ video: v }); }
+  video.srcObject = stream; await video.play();
+  const cv = $('tela'); cv.width = video.videoWidth; cv.height = video.videoHeight;
+  $('palco').style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+  limpaLeitura();
+}
+async function listaCameras() {
+  const sel = $('camera'), ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  sel.textContent = '';
+  const atual = stream && stream.getVideoTracks()[0].getSettings().deviceId;
+  ds.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Câmera ' + (i + 1); o.selected = d.deviceId === atual; sel.appendChild(o); });
+  sel.hidden = ds.length < 2;
+}
+
+async function comeca() {
+  const st = $('startStatus');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { st.textContent = 'Este navegador não libera a câmera.'; return; }
+  try {
+    $('startBtn').disabled = true; st.textContent = 'Abrindo a câmera…';
+    try { ctx = new AudioContext({ latencyHint: 'interactive' }); synth = new Synth(ctx); synth.preset = 'piano'; } catch (_) {}
+    video = $('video');
+    await abreCamera();
+    G = new LeitorGL($('tela'));
+    refaz();
+    $('start').hidden = true; $('cena').hidden = false;
+    listaCameras().catch(() => {});
+    if (ctx) startMic(ctx, { onOnset: ouviu, onLevel: () => {} }).then((m) => { mic = m; }).catch(() => {});
+    requestAnimationFrame(passo);
+  } catch (e) { $('startBtn').disabled = false; st.textContent = 'Não consegui abrir a câmera: ' + e.message; }
+}
+
+const muda = (d) => { cfg.quant = QUANT[Math.max(0, Math.min(QUANT.length - 1, QUANT.indexOf(cfg.quant) + d))]; refaz(); };
+$('menos').addEventListener('click', () => muda(-1));
+$('mais').addEventListener('click', () => muda(1));
+$('girar').addEventListener('click', () => { cfg.gira = !cfg.gira; cfg.cantos = null; refaz(); });
+$('padrao').addEventListener('click', () => { cfg.cantos = null; refaz(); });
+$('cantos').addEventListener('click', () => { const s = $('palco').classList.toggle('sem'); $('cantos').textContent = s ? 'Mostrar cantos' : 'Esconder cantos'; });
+$('soImagem').checked = cfg.soImagem;
+$('soImagem').addEventListener('change', (e) => { cfg.soImagem = e.target.checked; guarda(); });
+$('ver').addEventListener('click', () => { verLeitura = !verLeitura; });
+$('gravar').addEventListener('click', () => {
+  if (grav.ativo) grav.para(); else { grav.comeca({ versao: VERSAO, quant: cfg.quant, modo: 'mesa', ua: navigator.userAgent }); $('gravar').textContent = '⏹ Parar e salvar'; }
+});
+$('camera').addEventListener('change', async (e) => { cfg.camera = e.target.value; guarda(); try { await abreCamera(); } catch (_) {} });
+$('tela').addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });
+$('startBtn').addEventListener('click', comeca);
+window.__mesa = { cfg, refaz, notas, get toques() { return toques; }, grav };   // para os ensaios automáticos

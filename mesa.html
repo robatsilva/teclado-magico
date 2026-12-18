@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'">
+  <meta name="robots" content="noindex">
+  <title>Teclado Mágico · câmera parada</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=202612180943">
+  <link rel="stylesheet" href="./mesa.css?v=202612180943">
+</head>
+<body>
+  <main id="app">
+    <section id="start" class="screen">
+      <h1>Teclado na mesa, câmera parada</h1>
+      <p class="lede">Para webcam de computador (ou celular apoiado). A câmera fica parada olhando a mesa, você vê as mãos na tela e toca com as duas.</p>
+      <ol class="steps">
+        <li>Aponte a câmera para a mesa, de cima ou meio de frente, e não mexa mais nela.</li>
+        <li>Arraste os 4 cantos até o teclado deitar na mesa, com teclas da largura de um dedo.</li>
+        <li>Tire as mãos um instante e depois toque: desça o dedo na tecla e pare.</li>
+      </ol>
+      <button id="startBtn" class="primary">Começar</button>
+      <p id="startStatus" class="status" role="status"></p>
+      <p class="small"><a href="./">Voltar</a> · A imagem e o som ficam só neste aparelho. <span id="versao"></span></p>
+    </section>
+    <section id="cena" hidden>
+      <div id="palco">
+        <canvas id="tela"></canvas>
+        <video id="video" playsinline muted hidden></video>
+        <button class="canto" id="c-nl" aria-label="Canto perto, esquerda"></button>
+        <button class="canto" id="c-nr" aria-label="Canto perto, direita"></button>
+        <button class="canto" id="c-fr" aria-label="Canto do fundo, direita"></button>
+        <button class="canto" id="c-fl" aria-label="Canto do fundo, esquerda"></button>
+      </div>
+      <p id="dica" role="status"></p>
+      <div id="barra">
+        <select id="camera" aria-label="Câmera"></select>
+        <button id="menos" aria-label="Menos teclas">−</button>
+        <span id="quantas"></span>
+        <button id="mais" aria-label="Mais teclas">+</button>
+        <button id="girar">Virar imagem</button>
+        <button id="cantos">Esconder cantos</button>
+        <button id="padrao" aria-label="Teclado no lugar padrão">↺</button>
+        <label class="chave"><input type="checkbox" id="soImagem"> Sem som da batida</label>
+        <button id="gravar">⏺ Gravar teste</button>
+        <button id="ver" aria-label="Mostrar o que a câmera lê">◫</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/mesa.js?v=202612180943"></script>
+</body>
+</html>

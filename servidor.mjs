@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = fileURLToPath(new URL('.', import.meta.url));
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
-const LIBERADO = /^(index\.html|ar\.html|style\.css|ar\.css|(src|vendor|models)\/[\w./-]+)$/;   // só o app; nada mais da pasta
+const LIBERADO = /^(index\.html|ar\.html|mesa\.html|style\.css|ar\.css|mesa\.css|(src|vendor|models)\/[\w./-]+)$/;   // só o app; nada mais da pasta
 
 async function atender(req, res) {
   let p;

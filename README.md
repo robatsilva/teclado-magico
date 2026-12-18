@@ -58,3 +58,12 @@ na tecla pela tela. Passo 2: toque com o dedo na mesa. A imagem da câmera (WebX
 é desentortada para o plano do teclado, como vista de cima, e ali vale a leitura de movimento do
 modo simples (dedo que desce e para, ou som da batida). Conferidos no computador só o desenho e
 a vista de cima (`ar.html?demo`); a realidade aumentada só roda em celular.
+
+## Câmera parada (`mesa.html`, desde 18/12/2026)
+
+Para webcam de computador ou celular apoiado: 4 cantos arrastáveis prendem o teclado (formato de
+piano) à imagem. Usa a mesma leitura do teclado preso na mesa (imagem desentortada para o plano
+do teclado, dedo que desce e para, som da batida, mão recortada na frente das teclas) e o mesmo
+arquivo de gravação de teste. Ensaio no computador com mãos de foto: toda batida vira nota; a
+tecla certa em 24 de 40, com os erros na tecla vizinha (as teclas do ensaio são bem maiores que
+os dedos, então serve só para conferir que tudo liga). Falta teste com webcam de verdade.

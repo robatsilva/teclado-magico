@@ -1,12 +1,12 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180932';
-import { Synth } from './synth.js?v=202612180932';
-import { startMic } from './audio-in.js?v=202612180932';
-import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180932';
-import { Gravador } from './ar-grava.js?v=202612180932';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180932';
-import { VERSAO } from './debug.js?v=202612180932';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612180943';
+import { Synth } from './synth.js?v=202612180943';
+import { startMic } from './audio-in.js?v=202612180943';
+import { Movimento, Gatilho, Fundo } from './simples.js?v=202612180943';
+import { Gravador } from './ar-grava.js?v=202612180943';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612180943';
+import { VERSAO } from './debug.js?v=202612180943';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');

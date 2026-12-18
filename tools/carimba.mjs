@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const raiz = new URL('..', import.meta.url);
 const d = new Date(), p = (n) => String(n).padStart(2, '0');
 const v = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}`;
-const arquivos = ['index.html', 'ar.html', ...readdirSync(new URL('src/', raiz)).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`)];
+const arquivos = ['index.html', 'ar.html', 'mesa.html', ...readdirSync(new URL('src/', raiz)).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`)];
 for (const f of arquivos) {
   const url = new URL(f, raiz);
   let s = readFileSync(url, 'utf8');
