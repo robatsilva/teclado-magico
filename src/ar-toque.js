@@ -1,7 +1,7 @@
 // Toque com o dedo no teclado preso na mesa. A imagem da câmera é «desentortada» para o plano do
 // teclado (como se fosse vista de cima, sempre parada), e aí vale a mesma leitura de movimento do
 // modo simples. Aqui fica só a parte de contas, sem navegador.
-import { LARG, COMP } from './ar-geo.js?v=202612181245';
+import { LARG, COMP } from './ar-geo.js?v=202612181253';
 
 export const RW = 240;   // largura da imagem lida
 

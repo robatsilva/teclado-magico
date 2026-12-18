@@ -1,6 +1,6 @@
 // HandLandmarker wrapper; motion tracking lives in tracks.js.
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { TrackStore, TIPS } from './tracks.js?v=202612181245';
+import { TrackStore, TIPS } from './tracks.js?v=202612181253';
 
 export { TIPS };
 

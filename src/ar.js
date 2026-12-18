@@ -1,16 +1,16 @@
 // Teclado preso no ambiente (realidade aumentada do Chrome no Android, WebXR).
 // Passo 1: posicionar, fixar e andar em volta; a nota sai tocando na tecla na tela.
-import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181245';
-import { Synth } from './synth.js?v=202612181245';
-import { startMic } from './audio-in.js?v=202612181245';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181245';
-import { Gravador } from './ar-grava.js?v=202612181245';
-import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181245';
-import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181245';
-import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181245';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181245';
-import { VERSAO } from './debug.js?v=202612181245';
-import * as M from './metricas.js?v=202612181245';
+import { teclas, assenta, mult, inversaRigida, tecladaPorRaio, malha } from './ar-geo.js?v=202612181253';
+import { Synth } from './synth.js?v=202612181253';
+import { startMic } from './audio-in.js?v=202612181253';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181253';
+import { Gravador } from './ar-grava.js?v=202612181253';
+import { Rotulos, nomeDaTecla } from './rotulos-gl.js?v=202612181253';
+import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181253';
+import { grade, pontaDoToque, teclaEm, andou } from './ar-toque.js?v=202612181253';
+import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181253';
+import { VERSAO } from './debug.js?v=202612181253';
+import * as M from './metricas.js?v=202612181253';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -161,8 +161,8 @@ function preparaLeitura() {
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), gl.STATIC_DRAW);
   // Imagem inteira: a linha 0 do que se lê é o alto da tela.
   const c = faz('attribute vec2 q; varying vec2 u; void main(){ u = q; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }',
-    'precision mediump float; varying vec2 u; uniform sampler2D tex; uniform float vira; void main(){ gl_FragColor = vec4(texture2D(tex, vec2(u.x, vira > 0.5 ? u.y : 1.0 - u.y)).rgb, 1.0); }');
-  leitura = { p, m, c, lc: { q: gl.getAttribLocation(c, 'q'), vira: gl.getUniformLocation(c, 'vira'), tex: gl.getUniformLocation(c, 'tex') }, quad, alvo: null, tex: null, w: 0, h: 0, px: null,
+    'precision mediump float; varying vec2 u; uniform sampler2D tex; uniform float vira; uniform vec4 r; void main(){ vec2 i = mix(r.xy, r.zw, u); gl_FragColor = vec4(texture2D(tex, vec2(i.x, vira > 0.5 ? i.y : 1.0 - i.y)).rgb, 1.0); }');
+  leitura = { p, m, c, lc: { q: gl.getAttribLocation(c, 'q'), r: gl.getUniformLocation(c, 'r'), vira: gl.getUniformLocation(c, 'vira'), tex: gl.getUniformLocation(c, 'tex') }, quad, alvo: null, tex: null, w: 0, h: 0, px: null,
     l: { q: gl.getAttribLocation(p, 'q'), ret: gl.getUniformLocation(p, 'ret'), pvm: gl.getUniformLocation(p, 'pvm'), vira: gl.getUniformLocation(p, 'vira'), tex: gl.getUniformLocation(p, 'tex') },
     lm: { q: gl.getAttribLocation(m, 'q'), onde: gl.getUniformLocation(m, 'onde'), tex: gl.getUniformLocation(m, 'tex') } };
 }
@@ -195,9 +195,9 @@ function le(camTex, pvm, vira) {
   return { g, fora: fora / Math.max(1, tot) };
 }
 // Copia a imagem inteira da câmera (reduzida, em pé como na tela) para o leitor de mãos.
-function leCamera(camTex, cam, vira) {
+function leCamera(camTex, cam, vira, r) {
   // A imagem da câmera vem encaixada na tela: vale o formato da tela, não o do sensor.
-  const L = leitura, s = 640 / Math.max(cam.width, cam.height, 1), w = Math.max(16, Math.round(cam.width * s)), h = Math.max(16, Math.round(cam.height * s));
+  const L = leitura, rw = (r.x1 - r.x0) * cam.width, rh = (r.y1 - r.y0) * cam.height, s = 512 / Math.max(rw, rh, 1), w = Math.max(16, Math.round(rw * s)), h = Math.max(16, Math.round(rh * s));
   if (L.cw !== w || L.ch !== h) {
     L.cw = w; L.ch = h; L.cpx = new Uint8Array(w * h * 4);
     L.ctex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, L.ctex);
@@ -209,7 +209,7 @@ function leCamera(camTex, cam, vira) {
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, L.calvo); gl.viewport(0, 0, w, h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(L.c);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, camTex); gl.uniform1i(L.lc.tex, 0); gl.uniform1f(L.lc.vira, vira ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, camTex); gl.uniform1i(L.lc.tex, 0); gl.uniform1f(L.lc.vira, vira ? 1 : 0); gl.uniform4f(L.lc.r, r.x0, r.y0, r.x1, r.y1);
   gl.bindBuffer(gl.ARRAY_BUFFER, L.quad); gl.enableVertexAttribArray(L.lc.q); gl.vertexAttribPointer(L.lc.q, 2, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, L.cpx);
@@ -248,13 +248,13 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181245').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
+  import('./maos-topo.js?v=202612181253').then((m) => m.criaMaosTopo()).then((m) => { maos = m; M.evento({ leitorPronto: m.delegate }); }).catch((e) => { maos = null; M.evento({ erro: 'leitor de mãos não carregou: ' + (e && e.message) }); });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
-function passoMaos(fonte, m, t, tocar) {
+function passoMaos(fonte, paraGrade, t, tocar) {
   if (!maos) return false;
   const t0 = performance.now();
-  let d; try { d = maos.detecta(fonte, t, imagemParaGrade(m, gr)); } catch (_) { maos = null; return false; }
+  let d; try { d = maos.detecta(fonte, t, paraGrade); } catch (_) { maos = null; return false; }
   M.conta('quadros'); M.conta('msLeitor', performance.now() - t0); if (d.maos) M.conta('comMao'); M.ultimo('leitor', maos.delegate);
   if (d.maos) M.evento({ p: d.pontas.map((p) => p.id.slice(-2) + ':' + Math.round(p.x) + '/' + p.y.toFixed(1) + '/' + (p.y - p.by).toFixed(1)).join(' ') }); M.foto(maos.imagem);
   M.ultimo('estado', { naFaixa, tocar, virada, viraDecidida, camInfo });
@@ -340,7 +340,8 @@ function leDedo(frame, pose) {
   if (r0.fora > 0.6) { mov.limpa(); gat.limpa(); temMao = false; semCamera = 'mais da metade do teclado está fora da imagem'; return; }
   // Leitor de mãos carregado: acha a mão na imagem inteira da câmera e só ele toca.
   if (maos) {
-    if (passoMaos(leCamera(camTex, formatoDaTela(v), virada), pvm, t, !rapido && viraDecidida)) { resolveSom(); return; }
+    const reg = regiaoOuInteira(pvm, gr);      // só o pedaço da imagem com o teclado e a mão, ampliado
+    if (passoMaos(leCamera(camTex, formatoDaTela(v), virada, reg), pedacoParaGrade(pvm, gr, reg), t, !rapido && viraDecidida)) { resolveSom(); return; }
   }
   const r = mov.poe(r0.g, t, gr.w, gr.mapa);
   atualizaMao(leitura.px, t, !rapido, r);

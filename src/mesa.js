@@ -1,18 +1,18 @@
 // Teclado na mesa com a câmera parada (webcam): 4 cantos prendem o teclado à imagem; o toque sai
 // do dedo que desce e para (e do som da batida), lido na imagem «vista de cima».
-import { teclas } from './ar-geo.js?v=202612181245';
-import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181245';
-import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181245';
-import { LeitorGL } from './leitor-gl.js?v=202612181245';
-import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181245';
-import { Gravador } from './ar-grava.js?v=202612181245';
-import { nomeDaTecla } from './rotulos-gl.js?v=202612181245';
-import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181245';
-import { Synth } from './synth.js?v=202612181245';
-import { startMic } from './audio-in.js?v=202612181245';
-import { imagemParaGrade, noMapa } from './plano.js?v=202612181245';
-import { VERSAO } from './debug.js?v=202612181245';
-import * as M from './metricas.js?v=202612181245';
+import { teclas } from './ar-geo.js?v=202612181253';
+import { grade, pontaDoToque, teclaEm } from './ar-toque.js?v=202612181253';
+import { matrizDosCantos, girada, cantosPadrao } from './mesa-geo.js?v=202612181253';
+import { LeitorGL } from './leitor-gl.js?v=202612181253';
+import { Movimento, Gatilho, Fundo, soFrente } from './simples.js?v=202612181253';
+import { Gravador } from './ar-grava.js?v=202612181253';
+import { nomeDaTecla } from './rotulos-gl.js?v=202612181253';
+import { achaPontas, Pontas, Cutuca, separaApontando } from './pontas.js?v=202612181253';
+import { Synth } from './synth.js?v=202612181253';
+import { startMic } from './audio-in.js?v=202612181253';
+import { regiaoOuInteira, pedacoParaGrade, noMapa } from './plano.js?v=202612181253';
+import { VERSAO } from './debug.js?v=202612181253';
+import * as M from './metricas.js?v=202612181253';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'teclado-mesa-v1', QUANT = [8, 15, 22], NOMES = ['nl', 'nr', 'fr', 'fl'];
@@ -29,7 +29,7 @@ const pontas = new Pontas();
 const mov = new Movimento(), gat = new Gatilho(), fundo = new Fundo(), grav = new Gravador();
 let maos = null, comMaos = false, semMaoHa = 99, folga = 2;
 const pontasMao = new Pontas({ levanta: 3, desce: 5, quieto: 1.5, subida: 5 }), cutuca = new Cutuca();
-let apontando = false;
+let apontando = false, regMesa = null;
 const apertadas = new Map(), pend = [], ultima = { som: -1e9, imagem: -1e9 };
 const notas = [];
 let alfaMao = null, temMao = false, quietoDesde = 0, cobertoDesde = 0, viaAtual = 'tela';
@@ -85,13 +85,13 @@ function tocaDedo(t, via, forca, t0, t1) {
 }
 // Leitor de mãos do Google: carrega depois de começar; enquanto não há mão à vista, vale o recorte.
 function carregaMaos() {
-  import('./maos-topo.js?v=202612181245').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
+  import('./maos-topo.js?v=202612181253').then((m) => m.criaMaosTopo()).then((m) => { maos = m; }).catch(() => { maos = null; });
 }
 // Devolve true se o leitor de mãos está valendo neste quadro (e já tocou o que tinha de tocar).
-function passoMaos(fonte, m, t, tocar) {
+function passoMaos(fonte, paraGrade, t, tocar) {
   if (!maos) return false;
   const t0 = performance.now();
-  let d; try { d = maos.detecta(fonte, t, imagemParaGrade(m, gr)); } catch (_) { maos = null; return false; }
+  let d; try { d = maos.detecta(fonte, t, paraGrade); } catch (_) { maos = null; return false; }
   M.conta('quadros'); M.conta('msLeitor', performance.now() - t0); if (d.maos) M.conta('comMao'); M.ultimo('leitor', maos.delegate);
   if (d.maos) M.evento({ p: d.pontas.map((p) => p.id.slice(-2) + ':' + Math.round(p.x) + '/' + p.y.toFixed(1) + '/' + (p.y - p.by).toFixed(1)).join(' ') }); M.foto(maos.imagem);
   if (d.maos) semMaoHa = 0; else semMaoHa++;
@@ -179,7 +179,7 @@ function passo() {
       if (grav.n && !grav.ativo && !salvando) salvaGravacao();
       foraTecl = r0.fora > 0.5;
       if (foraTecl) { mov.limpa(); gat.limpa(); temMao = false; }
-      else if (maos && passoMaos(video, matriz, t, true)) { /* leitor de mãos: acha a mão na imagem inteira e só ele toca */ }
+      else if (maos && passoMaos({ video, regiao: (regMesa = regiaoOuInteira(matriz, gr)) }, pedacoParaGrade(matriz, gr, regMesa), t, true)) { /* leitor de mãos: acha a mão na imagem inteira e só ele toca */ }
       else {
         const r = mov.poe(r0.g, t, gr.w, gr.mapa);
         atualizaMao(r0.px, t, r);

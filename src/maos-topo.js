@@ -2,7 +2,7 @@
 // com o formato natural). Não depende da cor da mesa nem da pele. Cada ponto achado é levado para
 // a grade de leitura do teclado; devolve as pontas dos dedos, cada uma com nome (mão + dedo).
 import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
-import { desenhaEsqueleto } from './plano.js?v=202612181245';
+import { desenhaEsqueleto } from './plano.js?v=202612181253';
 
 const DEDOS = [4, 8, 12, 16, 20], BASE = [5, 9, 13, 17];
 
@@ -39,7 +39,13 @@ export async function criaMaosTopo() {
     // ponto da grade ou null. Devolve { maos, pontas: [{ id, x, y, bx, by }], esq: pontos de cada mão }.
     detecta(fonte, t, paraGrade) {
       let img = fonte;
-      if (fonte.px) {
+      if (fonte.video) {      // vídeo + pedaço: recorta e amplia o pedaço
+        const v = fonte.video, r = fonte.regiao, sw = (r.x1 - r.x0) * v.videoWidth, sh = (r.y1 - r.y0) * v.videoHeight, s = 640 / Math.max(sw, sh, 1);
+        const w = Math.max(16, Math.round(sw * s)), h = Math.max(16, Math.round(sh * s));
+        if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
+        tela.getContext('2d').drawImage(v, r.x0 * v.videoWidth, r.y0 * v.videoHeight, sw, sh, 0, 0, w, h);
+        img = tela;
+      } else if (fonte.px) {
         if (tela.width !== fonte.w || tela.height !== fonte.h) { tela.width = fonte.w; tela.height = fonte.h; }
         tela.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fonte.px.buffer, fonte.px.byteOffset, fonte.w * fonte.h * 4), fonte.w, fonte.h), 0, 0);
         img = tela;

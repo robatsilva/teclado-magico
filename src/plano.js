@@ -24,6 +24,28 @@ export function imagemParaGrade(m, gr) {
   };
 }
 
+// Pedaço da imagem (0…1, linha 0 em cima) onde ficam o teclado e a mão de quem toca: o teclado com
+// folga, mais um palmo do lado de quem toca. O leitor de mãos recebe só esse pedaço, ampliado (mão
+// pequena e na beirada da imagem inteira ele não acha). Devolve { x0, y0, x1, y1 } ou null.
+export function regiaoDoTeclado(m, gr, { lado = 0.08, fundo = 0.04, perto = 0.22 } = {}) {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  for (const [x, z] of [[gr.x0 - lado, gr.z0 - fundo], [gr.x1 + lado, gr.z0 - fundo], [gr.x0 - lado, gr.z1 + perto], [gr.x1 + lado, gr.z1 + perto], [gr.x0 - lado, gr.z1], [gr.x1 + lado, gr.z1]]) {
+    const w = m[3] * x + m[11] * z + m[15];
+    if (!(w > 1e-6)) return null;
+    const ix = ((m[0] * x + m[8] * z + m[12]) / w + 1) / 2, iy = (1 - (m[1] * x + m[9] * z + m[13]) / w) / 2;
+    x0 = Math.min(x0, ix); x1 = Math.max(x1, ix); y0 = Math.min(y0, iy); y1 = Math.max(y1, iy);
+  }
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
+  return x1 - x0 > 0.1 && y1 - y0 > 0.1 ? { x0, y0, x1, y1 } : null;
+}
+const INTEIRA = { x0: 0, y0: 0, x1: 1, y1: 1 };
+export const regiaoOuInteira = (m, gr) => regiaoDoTeclado(m, gr) || INTEIRA;
+// Ponto do pedaço (0…1) → ponto da grade.
+export function pedacoParaGrade(m, gr, r) {
+  const f = imagemParaGrade(m, gr);
+  return (lx, ly) => f(r.x0 + lx * (r.x1 - r.x0), r.y0 + ly * (r.y1 - r.y0));
+}
+
 // Valor do mapa (u ou v) no ponto da grade; NaN se o ponto caiu fora.
 export function noMapa(mapa, gr, p) {
   const x = Math.round(p.x), y = Math.round(p.y);
