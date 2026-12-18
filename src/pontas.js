@@ -111,45 +111,46 @@ export function separaApontando(pontas, { dobrado = -3, esticado = -15 } = {}) {
   return { apontando, resto };
 }
 
-// Batida do dedo que aponta: a ponta desce (na imagem «vista de cima») e para, sem escorregar de lado.
+// Batida do dedo que aponta: a criança leva o dedo até a tecla e ele PARA ali um instante. Vale
+// «andou e parou» em qualquer direção (a câmera não mede a altura do dedo). Para tocar de novo, a
+// ponta precisa sair do lugar (ou sumir ao levantar e voltar andando).
 export class Cutuca {
-  constructor({ desce = 7, levanta = 3, janela = 650, quieto = 1.5, lado = 0.8 } = {}) { Object.assign(this, { desce, levanta, janela, quieto, lado }); this.limpa(); }
-  limpa() { this.dedos = new Map(); }
+  constructor({ parou = 2, tempo = 140, levanta = 6, janela = 700 } = {}) { Object.assign(this, { parou, tempo, levanta, janela }); this.limpa(); }
+  limpa() { this.dedos = new Map(); this.ultima = new Map(); }
   // pontas: as esticadas deste quadro. Devolve as batidas: [{ x, y, forca }].
   passo(pontas, t) {
     const saida = [], vistos = new Set();
     for (const p of pontas) {
       vistos.add(p.id);
       let d = this.dedos.get(p.id);
-      if (!d) { this.dedos.set(p.id, { hist: [{ t, x: p.x, y: p.y }], y: p.y, x: p.x, parado: 0, armado: true, repouso: p.y, idade: 0, sumiu: 0 }); continue; }
-      const vy = p.y - d.y; d.x = p.x; d.y = p.y; d.sumiu = 0; d.idade++;
-      d.hist.push({ t, x: p.x, y: p.y }); while (d.hist.length && t - d.hist[0].t > this.janela) d.hist.shift();
-      d.parado = Math.abs(vy) <= this.quieto ? d.parado + 1 : 0;
-      if (!d.armado) {
-        if (p.y > d.repouso) d.repouso = p.y;
-        else if (p.y <= d.repouso - this.levanta) { d.armado = true; d.hist = [{ t, x: p.x, y: p.y }]; }
-        continue;
+      if (!d) {
+        // Voltou a aparecer: se acabou de bater, só vale de novo depois de andar (piscada do leitor não repete a nota).
+        const u = this.ultima.get(p.id), recente = u && t - u.t < 1500;
+        d = { hist: [], armado: !recente, ancora: recente ? u : null, sumiu: 0 }; this.dedos.set(p.id, d);
       }
-      let alto = d.hist[0]; for (const q of d.hist) if (q.y < alto.y) alto = q;
-      const desc = p.y - alto.y;
-      if (desc >= this.desce && d.parado >= 1 && d.idade >= 3 && Math.abs(p.x - alto.x) <= Math.max(6, this.lado * desc)) {
-        saida.push({ x: p.x, y: p.y, forca: Math.min(1, desc / Math.max(40, t - alto.t) * 6) });
-        d.armado = false; d.repouso = p.y;
+      d.sumiu = 0; d.x = p.x; d.y = p.y;
+      d.hist.push({ t, x: p.x, y: p.y }); while (d.hist.length && t - d.hist[0].t > this.janela) d.hist.shift();
+      if (!d.armado) { if (Math.hypot(p.x - d.ancora.x, p.y - d.ancora.y) >= this.levanta) d.armado = true; else continue; }
+      // Parado: tudo o que se viu nos últimos «tempo» ms (pelo menos 3 imagens) está junto do ponto de agora.
+      let n = 0, quieto = true, cobre = false;
+      for (let k = d.hist.length - 1; k >= 0; k--) {
+        const q = d.hist[k];
+        if (Math.abs(q.x - p.x) > this.parou || Math.abs(q.y - p.y) > this.parou) { quieto = false; break; }
+        n++; if (t - q.t >= this.tempo && n >= 3) { cobre = true; break; }
+      }
+      if (quieto && cobre) {
+        saida.push({ x: p.x, y: p.y, forca: 0.6 });
+        d.armado = false; d.ancora = { x: p.x, y: p.y, t }; this.ultima.set(p.id, d.ancora);
       }
     }
     for (const [id, d] of this.dedos) if (!vistos.has(id) && ++d.sumiu > 3) this.dedos.delete(id);
     return saida;
   }
-  // Som de batida: o dedo que aponta e mais desceu no meio segundo anterior (ou o único que há).
-  doSom(tSom, { antes = 520 } = {}) {
+  // Som de batida: o dedo que aponta (o que estiver à vista) diz a tecla.
+  doSom() {
     let melhor = null;
-    for (const d of this.dedos.values()) {
-      if (d.sumiu) continue;
-      let alto = d.y; for (const q of d.hist) if (q.t >= tSom - antes && q.y < alto) alto = q.y;
-      const desc = d.y - alto;
-      if (!melhor || desc > melhor.desc) melhor = { x: d.x, y: d.y, desc, d };
-    }
-    if (melhor) { melhor.d.armado = false; melhor.d.repouso = melhor.y; delete melhor.d; }
+    for (const d of this.dedos.values()) if (!d.sumiu && (!melhor || d.y < melhor.y)) melhor = { x: d.x, y: d.y, d };
+    if (melhor) { const d = melhor.d; d.armado = false; d.ancora = { x: d.x, y: d.y, t: d.hist.length ? d.hist[d.hist.length - 1].t : 0 }; delete melhor.d; }
     return melhor;
   }
 }

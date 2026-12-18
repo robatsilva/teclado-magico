@@ -68,11 +68,16 @@ test('apontando: um dedo esticado e os outros dobrados', () => {
   const m = separaApontando(maoEm([0, 0, 0, 0]));
   assert.equal(m.apontando.length, 0); assert.equal(m.resto.length, 4);
 });
-test('cutucada: o dedo que aponta desce e para = uma nota; deslizar de lado não toca', () => {
-  const c = new Cutuca(), ys = [80, 80, 80, 80, 84, 90, 96, 97, 97, 97, 97]; let n = 0;
-  ys.forEach((y, k) => { n += c.passo(separaApontando(aponta(y)).apontando, k * 40).length; });
-  assert.equal(n, 1);
-  const d = new Cutuca(); let m = 0;
-  for (let k = 0; k < 14; k++) m += d.passo(separaApontando(aponta(80 + Math.min(8, k), 140 + 4 * k)).apontando, k * 40).length;
-  assert.equal(m, 0);
+test('cutucada: o dedo que aponta chega e para = uma nota; parado não repete; sair e voltar toca de novo', () => {
+  const c = new Cutuca(), ys = [98, 92, 88, 85, 85, 85, 85, 85, 85, 86, 85, 95, 104, null, null, null, null, null, 97, 90, 85, 85, 85, 85, 85]; let n = 0;
+  ys.forEach((y, k) => { n += c.passo(y == null ? [] : separaApontando(aponta(y)).apontando, k * 45).length; });
+  assert.equal(n, 2);
+});
+test('cutucada: dedo andando sem parar não toca; piscada do leitor não repete a nota', () => {
+  const c = new Cutuca(); let n = 0;
+  for (let k = 0; k < 14; k++) n += c.passo(separaApontando(aponta(80, 100 + 4 * k)).apontando, k * 45).length;
+  assert.equal(n, 0);
+  const d = new Cutuca(), ys = [85, 85, 85, 85, 85, null, null, null, null, null, 85, 85, 85, 85, 85]; let m = 0;
+  ys.forEach((y, k) => { m += d.passo(y == null ? [] : separaApontando(aponta(y)).apontando, k * 45).length; });
+  assert.equal(m, 1);
 });
